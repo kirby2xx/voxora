@@ -10,19 +10,22 @@ Accounts, sign-in and staying signed in. Friends and presence. Servers, invites,
 
 Email codes and password recovery, two-factor and backup codes, session theft detection, account deletion, data export. Blocking, groups, timeouts, kicks, bans, reports, spam limits, ownership transfer. Upload checks. Protection against links that target the server's own network. Permission rules. S3 storage, against a stand-in. Redis mode. Backup, restore and damaged-backup detection. Push-to-talk logic, game matching, the microphone gate.
 
-## Built, but not yet checked on a real Windows PC
+## Checked on real Windows by the "Windows check" workflow
 
-These use Windows features, and development happened on Linux. Try them first:
+Installing, desktop and Start menu shortcuts, starting, and uninstalling. A real push-to-talk key press. Listing running programs for game detection. Listing screens and windows to share. Encrypting the saved sign-in.
 
-- The installer, uninstaller, shortcuts, tray icon and start with Windows
-- Push to talk and other keys while a game is in front
-- Game detection
+## Built, but not yet tried on a gaming PC
+
+The Windows check runs on a machine with no graphics card, sound or games. Try these first:
+
+- Push to talk while a game is in front, and recognising a real game
+- The tray icon and starting with Windows
 - Sharing one application's sound, and leaving Voxora's own sound out of a stream. This relies on Chromium support that Electron doesn't document yet. If Windows refuses, you're told the stream has no sound
 - Graphics card encoding on AMD, NVIDIA and Intel. Stream stats show which one is really in use
 - 1440p and 4K, and 60 FPS. Streaming was tested at 720p and 30 FPS
 - The overlay over a running game, and Windows notifications
 
-The Docker Compose files were checked for validity and each build step was run by hand, but the full stack hasn't been started in Docker yet. The GitHub release workflow and automatic updates haven't run either.
+The Docker Compose files were checked for validity and each build step was run by hand, but the full stack hasn't been started in Docker yet. Automatic updates haven't been exercised yet, because there has only been one release.
 
 ## Needs something from you
 
