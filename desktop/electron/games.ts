@@ -1,0 +1,45 @@
+import { execFile } from 'node:child_process';
+import type { RunningGame } from './api';
+import { settings } from './store';
+
+/** exe name -> [title, Steam app id]. Only names unlikely to belong to anything but the game. */
+const GAMES: Record<string, [string, string?]> = {
+  'cs2.exe': ['Counter-Strike 2', '730'], 'dota2.exe': ['Dota 2', '570'], 'valorant-win64-shipping.exe': ['VALORANT'], 'league of legends.exe': ['League of Legends'], 'fortniteclient-win64-shipping.exe': ['Fortnite'],
+  'r5apex.exe': ['Apex Legends', '1172470'], 'r5apex_dx12.exe': ['Apex Legends', '1172470'], 'overwatch.exe': ['Overwatch 2', '2357570'], 'rocketleague.exe': ['Rocket League', '252950'], 'tslgame.exe': ['PUBG: BATTLEGROUNDS', '578080'],
+  'rainbowsix.exe': ['Rainbow Six Siege', '359550'], 'rainbowsix_vulkan.exe': ['Rainbow Six Siege', '359550'], 'rustclient.exe': ['Rust', '252490'], 'gta5.exe': ['Grand Theft Auto V', '271590'], 'gta5_enhanced.exe': ['Grand Theft Auto V Enhanced', '3240220'], 'rdr2.exe': ['Red Dead Redemption 2', '1174180'],
+  'eldenring.exe': ['ELDEN RING', '1245620'], 'nightreign.exe': ['ELDEN RING NIGHTREIGN', '2622380'], 'darksoulsiii.exe': ['DARK SOULS III', '374320'], 'sekiro.exe': ['Sekiro: Shadows Die Twice', '814380'], 'armoredcore6.exe': ['ARMORED CORE VI', '1888160'],
+  'cyberpunk2077.exe': ['Cyberpunk 2077', '1091500'], 'witcher3.exe': ['The Witcher 3: Wild Hunt', '292030'], 'bg3.exe': ["Baldur's Gate 3", '1086940'], 'bg3_dx11.exe': ["Baldur's Gate 3", '1086940'], 'starfield.exe': ['Starfield', '1716740'], 'skyrimse.exe': ['Skyrim Special Edition', '489830'], 'fallout4.exe': ['Fallout 4', '377160'], 'fallout76.exe': ['Fallout 76', '1151340'],
+  'helldivers2.exe': ['HELLDIVERS 2', '553850'], 'monsterhunterwilds.exe': ['Monster Hunter Wilds', '2246340'], 'monsterhunterworld.exe': ['Monster Hunter: World', '582010'], 'monsterhunterrise.exe': ['Monster Hunter Rise', '1446780'], 'palworld-win64-shipping.exe': ['Palworld', '1623730'], 'phasmophobia.exe': ['Phasmophobia', '739630'], 'lethal company.exe': ['Lethal Company', '1966720'], 'repo.exe': ['R.E.P.O.', '3241660'], 'peak.exe': ['PEAK', '3527290'],
+  'valheim.exe': ['Valheim', '892970'], 'terraria.exe': ['Terraria', '105600'], 'stardew valley.exe': ['Stardew Valley', '413150'], 'factorio.exe': ['Factorio', '427520'], 'factorygamesteam-win64-shipping.exe': ['Satisfactory', '526870'], 'subnautica.exe': ['Subnautica', '264710'], 'raft.exe': ['Raft', '648800'], 'theforest.exe': ['The Forest', '242760'], 'sonsoftheforest.exe': ['Sons Of The Forest', '1326470'], '7daystodie.exe': ['7 Days to Die', '251570'], 'projectzomboid64.exe': ['Project Zomboid', '108600'], 'dontstarve_steam_x64.exe': ["Don't Starve Together", '322330'],
+  'destiny2.exe': ['Destiny 2', '1085660'], 'warframe.x64.exe': ['Warframe', '230410'], 'pathofexile.exe': ['Path of Exile'], 'pathofexilesteam.exe': ['Path of Exile', '238960'], 'diablo iv.exe': ['Diablo IV', '2344520'], 'wow.exe': ['World of Warcraft'], 'ffxiv_dx11.exe': ['FINAL FANTASY XIV', '39210'], 'lostark.exe': ['Lost Ark', '1599340'], 'newworld.exe': ['New World', '1063730'], 'eso64.exe': ['The Elder Scrolls Online', '306130'], 'gw2-64.exe': ['Guild Wars 2', '1284210'],
+  'cod.exe': ['Call of Duty', '1938090'], 'bf6.exe': ['Battlefield 6', '2807960'], 'bf2042.exe': ['Battlefield 2042', '1517290'], 'bfv.exe': ['Battlefield V', '1238810'], 'haloinfinite.exe': ['Halo Infinite', '1240440'], 'mcc-win64-shipping.exe': ['Halo: The Master Chief Collection', '976730'], 'discovery.exe': ['THE FINALS', '2073850'], 'marvel-win64-shipping.exe': ['Marvel Rivals', '2767030'], 'escapefromtarkov.exe': ['Escape from Tarkov'], 'huntgame.exe': ['Hunt: Showdown 1896', '594650'], 'deadlock.exe': ['Deadlock', '1422450'], 'tf_win64.exe': ['Team Fortress 2', '440'], 'left4dead2.exe': ['Left 4 Dead 2', '550'], 'payday3-win64-shipping.exe': ['PAYDAY 3', '1272080'], 'payday2_win32_release.exe': ['PAYDAY 2', '218620'], 'dayz_x64.exe': ['DayZ', '221100'], 'arma3_x64.exe': ['Arma 3', '107410'], 'armareforgersteam.exe': ['Arma Reforger', '1874880'], 'squadgame.exe': ['Squad', '393380'], 'seaofthieves.exe': ['Sea of Thieves', '1172620'], 'sotgame.exe': ['Sea of Thieves', '1172620'], 'deadbydaylight-win64-shipping.exe': ['Dead by Daylight', '381210'],
+  'robloxplayerbeta.exe': ['Roblox'], 'minecraft.windows.exe': ['Minecraft'], 'minecraftlauncher.exe': ['Minecraft'], 'among us.exe': ['Among Us', '945360'], 'fallguys_client_game.exe': ['Fall Guys', '1097150'], 'genshinimpact.exe': ['Genshin Impact'], 'starrail.exe': ['Honkai: Star Rail'], 'zenlesszonezero.exe': ['Zenless Zone Zero'], 'wuthering waves.exe': ['Wuthering Waves'],
+  'forzahorizon5.exe': ['Forza Horizon 5', '1551360'], 'forzahorizon6.exe': ['Forza Horizon 6'], 'forzamotorsport.exe': ['Forza Motorsport', '2440510'], 'assettocorsa.exe': ['Assetto Corsa', '244210'], 'acs.exe': ['Assetto Corsa', '244210'], 'beamng.drive.x64.exe': ['BeamNG.drive', '284160'], 'eurotrucks2.exe': ['Euro Truck Simulator 2', '227300'], 'amtrucks.exe': ['American Truck Simulator', '270880'], 'fc26.exe': ['EA SPORTS FC 26', '3405690'], 'fc25.exe': ['EA SPORTS FC 25', '2669320'], 'nba2k26.exe': ['NBA 2K26'],
+  'civilizationvi.exe': ["Sid Meier's Civilization VI", '289070'], 'civilizationvi_dx12.exe': ["Sid Meier's Civilization VI", '289070'], 'hoi4.exe': ['Hearts of Iron IV', '394360'], 'stellaris.exe': ['Stellaris', '281990'], 'eu4.exe': ['Europa Universalis IV', '236850'], 'ck3.exe': ['Crusader Kings III', '1158310'], 'cities2.exe': ['Cities: Skylines II', '949230'], 'aoe2de_s.exe': ['Age of Empires II: DE', '813780'], 'rimworldwin64.exe': ['RimWorld', '294100'], 'manorlords-win64-shipping.exe': ['Manor Lords', '1363080'], 'ts4_x64.exe': ['The Sims 4', '1222670'],
+  'hades2.exe': ['Hades II', '1145350'], 'hades.exe': ['Hades', '1145360'], 'hollow_knight.exe': ['Hollow Knight', '367520'], 'hollow knight silksong.exe': ['Hollow Knight: Silksong', '1030300'], 'balatro.exe': ['Balatro', '2379780'], 'vampiresurvivors.exe': ['Vampire Survivors', '1794680'], 'deeprockgalactic.exe': ['Deep Rock Galactic', '548430'], 'fsd-win64-shipping.exe': ['Deep Rock Galactic', '548430'], 'riskofrain2.exe': ['Risk of Rain 2', '632360'], 'noita.exe': ['Noita', '881100'], 'cuphead.exe': ['Cuphead', '268910'], 'celeste.exe': ['Celeste', '504230'], 'portal2.exe': ['Portal 2', '620'], 'splitfiction.exe': ['Split Fiction', '2001120'], 'ittakestwo.exe': ['It Takes Two', '1426210'],
+  'hogwartslegacy.exe': ['Hogwarts Legacy', '990080'], 'hitman3.exe': ['HITMAN World of Assassination', '1659040'], 'gow.exe': ['God of War', '1593500'], 'gowr.exe': ['God of War Ragnarök', '2322010'], 'ghostoftsushima.exe': ['Ghost of Tsushima', '2215430'], 'horizonforbiddenwest.exe': ['Horizon Forbidden West', '2420110'], 'spider-man2.exe': ["Marvel's Spider-Man 2", '2651280'], 'tlou-i.exe': ['The Last of Us Part I', '1888930'], 'tlou-ii.exe': ['The Last of Us Part II', '2531310'], 'streetfighter6.exe': ['Street Fighter 6', '1364780'], 'polaris-win64-shipping.exe': ['TEKKEN 8', '1778820'], 're4.exe': ['Resident Evil 4', '2050650'], 'b1-win64-shipping.exe': ['Black Myth: Wukong', '2358720'], 'sandfall-win64-shipping.exe': ['Clair Obscur: Expedition 33', '1903340'], 'nms.exe': ["No Man's Sky", '275850'], 'starcitizen.exe': ['Star Citizen'], 'rpcs3.exe': ['RPCS3'], 'osu!.exe': ['osu!'],
+};
+/** Lists process names with Windows' own tasklist. Nothing is injected into, attached to or read from any other program. */
+export function processNames(): Promise<string[]> {
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  return new Promise((ok) => execFile(`${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\tasklist.exe`, ['/fo', 'csv', '/nh'], { windowsHide: true, maxBuffer: 4_000_000, timeout: 8000 }, (e, out) => ok(e ? [] : parseTasklist(out))));
+}
+export const parseTasklist = (out: string) => [...new Set(out.split(/\r?\n/).map((l) => l.match(/^"([^"]+)"/)?.[1]?.toLowerCase()).filter((x): x is string => !!x))];
+export function findGame(names: string[], custom: { exe: string; name: string }[], ignored: string[]): Omit<RunningGame, 'startedAt'> | null {
+  for (const n of names) {
+    if (ignored.includes(n)) continue;
+    const c = custom.find((g) => g.exe === n); if (c) return { name: c.name, exe: n };
+    const g = Object.hasOwn(GAMES, n) ? GAMES[n] : undefined; if (g) return { name: g[0], exe: n, appId: g[1] };
+  }
+  return null;
+}
+export function watchGames(cb: (g: RunningGame | null) => void) {
+  let cur: RunningGame | null = null, timer: NodeJS.Timeout;
+  const tick = async () => {
+    const s = settings(); const f = s.gameDetection ? findGame(await processNames(), s.customGames, s.ignoredGames) : null;
+    if (f?.exe !== cur?.exe || f?.name !== cur?.name) { cur = f ? { ...f, startedAt: Date.now() } : null; cb(cur); }
+    timer = setTimeout(tick, s.gameDetection ? 20_000 : 60_000); // one short-lived check every 20 seconds
+  };
+  timer = setTimeout(tick, 4000);
+  return { current: () => cur, now: () => { clearTimeout(timer); void tick(); } };
+}

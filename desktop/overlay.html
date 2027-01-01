@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Voxora overlay</title>
+    <style>
+      html, body { margin: 0; background: transparent; overflow: hidden; font: 600 13px 'Onest Variable', 'Segoe UI', sans-serif; color: #fff; user-select: none }
+      #c { display: inline-block; font-size: 11px; font-weight: 500; color: #ffffffa0; padding: 4px 10px; background: #000000a8; border-radius: 8px; margin-bottom: 6px }
+      .p { display: flex; align-items: center; gap: 9px; height: 36px; margin-bottom: 8px } body.r .p { flex-direction: row-reverse } body.r { text-align: right }
+      .a { width: 32px; height: 32px; border-radius: 11px; background: #3b2a6b center/cover; display: grid; place-items: center; box-shadow: 0 0 0 2px #00000080; transition: box-shadow .12s } .s .a { box-shadow: 0 0 0 3px #3ddc97 }
+      .n { background: #000000b8; padding: 5px 10px; border-radius: 9px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .m .n { color: #ffffff80 } .m .n::after { content: ' (muted)'; font-weight: 500 } .d .n::after { content: ' (deafened)' }
+    </style></head>
+  <body><div id="c"></div><div id="l"></div><script type="module" src="/src/overlay.ts"></script></body>
+</html>

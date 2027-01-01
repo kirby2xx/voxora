@@ -1,0 +1,50 @@
+{
+  "name": "@voxora/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "node scripts/build.mjs",
+    "start": "node dist/index.js",
+    "db:generate": "prisma generate",
+    "db:migrate:new": "prisma migrate dev",
+    "admin": "tsx src/admin.ts",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1200.0",
+    "@aws-sdk/lib-storage": "^3.1200.0",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "busboy": "^1.6.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "file-type": "^22.4.0",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "ipaddr.js": "^2.5.0",
+    "jose": "^6.3.1",
+    "livekit-server-sdk": "^2.21.0",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/busboy": "^1.5.5",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
+    "prisma": "^7.10.1",
+    "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.18"
+  }
+}

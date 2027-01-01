@@ -1,0 +1,93 @@
+# Voxora backend. Run setup.sh (Linux) or setup.ps1 (Windows) first: it writes .env for you.
+name: voxora
+services:
+  server:
+    build: { context: .., dockerfile: server/Dockerfile }
+    image: voxora-server
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://voxora:${POSTGRES_PASSWORD:?Run the setup script first}@postgres:5432/voxora
+      REDIS_URL: redis://redis:6379
+      APP_SECRET: ${APP_SECRET:?Run the setup script first}
+      INSTANCE_NAME: ${INSTANCE_NAME:-Voxora}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      REGISTRATION: ${REGISTRATION:-open}
+      REGISTRATION_CODE: ${REGISTRATION_CODE:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-Voxora <no-reply@localhost>}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:?Run the setup script first}
+      LIVEKIT_INTERNAL_URL: http://livekit:7880
+      LIVEKIT_API_KEY: voxora
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?Run the setup script first}
+      GIPHY_API_KEY: ${GIPHY_API_KEY:-}
+      LINK_PREVIEWS: ${LINK_PREVIEWS:-true}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-voxora}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+    volumes: [files:/data]
+    # Only used without a domain. With one, Caddy is the only way in and this stays on localhost.
+    ports: ["${SERVER_BIND:-127.0.0.1}:4000:4000"]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: voxora, POSTGRES_DB: voxora, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run the setup script first}" }
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U voxora"], interval: 5s, timeout: 3s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+
+  livekit:
+    image: livekit/livekit-server:${LIVEKIT_TAG:-v1.14.1}
+    restart: unless-stopped
+    environment:
+      LIVEKIT_KEYS: "voxora: ${LIVEKIT_API_SECRET:?Run the setup script first}"
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: ${LIVEKIT_USE_EXTERNAL_IP:-true}
+        room:
+          empty_timeout: 60
+          departure_timeout: 20
+        logging: { level: info }
+    command: ${LIVEKIT_ARGS:-}
+    ports: ["${SERVER_BIND:-127.0.0.1}:7880:7880", "7881:7881/tcp", "7882:7882/udp"]
+
+  # Gets and renews HTTPS certificates by itself. Started only when you have a domain.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [domain]
+    restart: unless-stopped
+    environment: { DOMAIN: "${DOMAIN:-localhost}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+
+  # docker compose run --rm backup            docker compose run --rm restore NAME
+  backup: &tool
+    image: postgres:17-alpine
+    profiles: [tools]
+    depends_on: { postgres: { condition: service_healthy } }
+    environment: { PGHOST: postgres, PGUSER: voxora, PGDATABASE: voxora, PGPASSWORD: "${POSTGRES_PASSWORD:?Run the setup script first}", KEEP: "${BACKUP_KEEP:-14}" }
+    volumes: ["./backups:/backups", "./tools:/tools:ro", "files:/data"]
+    entrypoint: ["sh", "/tools/backup.sh"]
+  restore:
+    <<: *tool
+    entrypoint: ["sh", "/tools/restore.sh"]
+
+volumes: { database: {}, files: {}, certificates: {} }

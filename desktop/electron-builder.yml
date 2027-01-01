@@ -1,0 +1,42 @@
+appId: app.voxora.desktop
+productName: Voxora
+copyright: Copyright (c) 2027 Voxora
+directories: { output: release, buildResources: build }
+files:
+  - dist/**/*
+  - package.json
+  - '!**/*.map'
+  # Keep only the Windows build of the one native module.
+  - '!node_modules/koffi/{src,doc,vendor}/**'
+  - '!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,musl}*/**'
+  - '!node_modules/@koromix/koffi-win32-{ia32,arm64}/**'
+asar: true
+asarUnpack: ['node_modules/koffi/**', 'node_modules/@koromix/**']
+npmRebuild: false
+electronLanguages: [en-US, en-GB]
+# Locks the finished program down further: it can't be started as plain Node, and it only loads its own untouched files.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+protocols: [{ name: Voxora invite, schemes: [voxora] }]
+win:
+  icon: build/icon.ico
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+nsis:
+  artifactName: Voxora-Setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Voxora
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/installerSidebar.bmp
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: Voxora-Portable.${ext}
+# Where installed copies look for updates. Change the owner and repo if you publish somewhere else.
+publish: { provider: github, owner: kirby2xx, repo: voxora, releaseType: release }

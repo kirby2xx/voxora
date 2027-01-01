@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+data/
+e2e-shots/
+.env
+.dev-user-*/
+deploy/backups/*
+!deploy/backups/.gitkeep
+server/src/generated/
+*.log
+.DS_Store

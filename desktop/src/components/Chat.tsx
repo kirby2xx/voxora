@@ -1,0 +1,63 @@
+import { ArrowDown, Hash, Phone, Pin, Search, Users, Video, X, UserPlus } from 'lucide-react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Channel, Message as Msg } from '@voxora/shared';
+import { jumpTo, loadHistory, markRead, toPresent } from '../lib/actions';
+import { api } from '../lib/api';
+import { day, when } from '../lib/format';
+import { join, useVoice } from '../lib/voice';
+import { usePrefs } from '../state/prefs';
+import { addUsers, channelName, fail, nameOf, open, set, useStore } from '../state/store';
+import { Composer } from './Composer';
+import { Message } from './Message';
+import { Stage } from './Stage';
+import { Avatar, Button, cx, Drag, Empty, field, Icon, Select, Spinner } from './ui';
+import { Members } from './Members';
+
+const NONE: never[] = [];
+function List({ c }: { c: Channel }) {
+  const h = useStore((s) => s.history[c.id]), pend = useStore((s) => s.pending[c.id] ?? NONE), jump = useStore((s) => s.jump), focused = useStore((s) => s.focused), box = useRef<HTMLDivElement>(null), [far, setFar] = useState(false), name = useStore((s) => channelName(s, c.id)), me = useStore((s) => s.me.id);
+  const [mark] = useState(() => { const s = useStore.getState(), r = s.reads[c.id]?.lastReadId; return r && c.lastMessageId && r < c.lastMessageId ? r : null; });
+  useEffect(() => { void loadHistory(c.id, 'start').catch(fail); }, [c.id, h?.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (focused && !far && h?.loaded && h.bottom) markRead(c.id); }, [c.id, c.lastMessageId, focused, far, h?.loaded, h?.bottom]);
+  useLayoutEffect(() => { if (!jump || !h?.loaded) return; const el = box.current?.querySelector(`[data-id="${jump}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = setTimeout(() => set({ jump: null }), 2200); return () => clearTimeout(t); } }, [jump, h?.loaded, h?.items]);
+  useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [pend.length]);
+  const rows = useMemo(() => { const l: (Msg & { failed?: string })[] = [...(h?.items ?? []), ...(h?.bottom ?? true ? pend : [])]; return l.map((m, i) => { const p = l[i - 1], d = !p || new Date(p.createdAt).toDateString() !== new Date(m.createdAt).toDateString(), fresh = !!mark && (m.id > mark && m.id.length === 19) && (!p || p.id <= mark) && m.author.id !== me; return { m, d, fresh, head: d || fresh || p!.author.id !== m.author.id || p!.type === 'join' || p!.type === 'pin' || p!.type === 'group' || Date.parse(m.createdAt) - Date.parse(p!.createdAt) > 7 * 60_000 || !!m.replyTo }; }); }, [h?.items, h?.bottom, pend, mark, me]);
+  // A reversed column keeps the newest message pinned to the bottom by itself, and older ones load above without the view jumping.
+  return <div className="relative min-h-0 flex-1"><div ref={box} className="flex h-full flex-col-reverse overflow-y-auto" onScroll={(e) => { const e1 = e.currentTarget, up = -e1.scrollTop; setFar(up > 400); if (e1.scrollHeight - e1.clientHeight - up < 900) void loadHistory(c.id, 'older').catch(() => {}); if (up < 500 && h && !h.bottom) void loadHistory(c.id, 'newer').catch(() => {}); }}>
+    <div role="log" aria-label={`Messages in ${name}`} className="mt-auto pb-4">
+      {h?.loaded && h.top && <div className="px-5 pt-10 pb-4"><div className="mb-3">{c.serverId ? <span className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-text"><Hash size={28} /></span> : <Avatar id={c.recipients?.find((r) => r.id !== me)?.id ?? me} size={56} />}</div><h2 className="text-2xl font-bold">{c.serverId ? `#${name}` : name}</h2><p className="mt-1 text-dim">{c.topic || (c.serverId ? 'This is where the channel begins.' : 'This is the start of your conversation.')}</p></div>}
+      {!h?.loaded && <div className="space-y-5 p-5" aria-busy>{[62, 40, 75, 30, 55].map((w, i) => <div key={i} className="flex gap-3.5"><span className="size-10 animate-pulse rounded-xl bg-raised" /><span className="flex-1 space-y-2"><span className="block h-3.5 w-28 animate-pulse rounded bg-raised" /><span className="block h-3.5 animate-pulse rounded bg-raised" style={{ width: `${w}%` }} /></span></div>)}</div>}
+      {h?.loading && h.loaded && <div className="grid place-items-center py-3 text-faint"><Spinner /></div>}
+      {rows.map(({ m, d, head, fresh }) => <Fragment key={('nonce' in m && m.nonce) || m.id}>{d && <div className="mx-5 mt-5 mb-1 flex items-center gap-3 text-xs font-semibold text-faint"><span className="h-px flex-1 bg-line" />{day(m.createdAt)}<span className="h-px flex-1 bg-line" /></div>}{fresh && <div className="mx-5 mt-3 flex items-center gap-3 text-xs font-bold text-bad" role="separator"><span className="h-px flex-1 bg-bad/50" />New</div>}<Message m={m} head={head} serverId={c.serverId} flash={jump === m.id} /></Fragment>)}
+    </div></div>
+    {(far || (h?.loaded && !h.bottom)) && <button onClick={() => { if (h && !h.bottom) void toPresent(c.id); box.current?.scrollTo({ top: 0, behavior: 'smooth' }); }} className="a-rise absolute right-5 bottom-3 flex items-center gap-2 rounded-xl border border-line bg-raised px-3.5 py-2 font-semibold shadow-xl hover:bg-active"><ArrowDown size={16} />Jump to latest</button>}
+  </div>;
+}
+function Typing({ c }: { c: Channel }) {
+  const t = useStore((s) => s.typing[c.id]), s = useStore.getState(), n = Object.keys(t ?? {}).filter((id) => s.relations[id]?.type !== 'blocked').map((id) => nameOf(s, id, c.serverId));
+  return <div className="flex h-6 items-center gap-2 px-6 pb-1 text-xs text-dim" aria-live="polite">{n.length > 0 && <><svg viewBox="0 0 30 14" width="22" className="logo-live text-accent-text" fill="currentColor" aria-hidden><rect x="1" y="1" width="5" height="12" rx="2.5" /><rect x="12" y="1" width="5" height="12" rx="2.5" /><rect x="23" y="1" width="5" height="12" rx="2.5" /></svg>{n.length > 3 ? 'Several people are typing' : `${n.join(', ').replace(/, ([^,]*)$/, ' and $1')} ${n.length > 1 ? 'are' : 'is'} typing`}</>}</div>;
+}
+function Side({ c, kind }: { c: Channel; kind: 'pins' | 'search' }) {
+  const [l, setL] = useState<Msg[] | null>(null), [q, setQ] = useState(''), [scope, setScope] = useState<'here' | 'all'>('here'), [hasF, setHas] = useState<'' | 'file' | 'image' | 'link' | 'pin'>(''), [from, setFrom] = useState(''), [more, setMore] = useState(false), members = useStore((s) => (c.serverId ? s.members[c.serverId] : undefined)), pinned = useStore((s) => s.history[c.id]?.items.filter((m) => m.pinned).length);
+  useEffect(() => { if (kind === 'pins') { setL(null); void api.get<Msg[]>(`/channels/${c.id}/pins`).then(setL, fail); } }, [kind, c.id, pinned]);
+  const url = (cursor?: string) => { const p = new URLSearchParams({ q }); if (scope === 'here') p.set('channelId', c.id); else if (c.serverId) p.set('serverId', c.serverId); if (hasF) p.set('has', hasF); if (from) p.set('from', from); if (cursor) p.set('cursor', cursor); return `/search?${p}`; };
+  useEffect(() => { if (kind !== 'search') return; if (!q.trim() && !hasF && !from) return setL([]); const t = setTimeout(() => { setL(null); api.get<Msg[]>(url()).then((x) => { addUsers(x.map((m) => m.author)); setL(x); setMore(x.length === 25); }, (e) => { fail(e); setL([]); }); }, 300); return () => clearTimeout(t); }, [kind, q, scope, hasF, from, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <aside className="a-fade flex w-90 shrink-0 flex-col border-l border-line">
+    <div className="flex items-center gap-2 px-4 pt-4 pb-3"><h3 className="flex-1 font-bold">{kind === 'pins' ? 'Pinned messages' : 'Search'}</h3><Icon label="Close" onClick={() => set({ panel: 'none' })}><X size={17} /></Icon></div>
+    {kind === 'search' && <div className="space-y-2 px-4 pb-3"><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Words to look for" aria-label="Search messages" className={cx(field, 'selectable h-10')} /><div className="grid grid-cols-2 gap-2"><Select value={scope} onChange={setScope} options={[{ value: 'here', label: 'This channel' }, { value: 'all', label: c.serverId ? 'Whole server' : 'All conversations' }]} /><Select value={hasF} onChange={setHas} options={[{ value: '', label: 'Anything' }, { value: 'file', label: 'Has a file' }, { value: 'image', label: 'Has a picture' }, { value: 'link', label: 'Has a link' }, { value: 'pin', label: 'Is pinned' }]} /></div><Select value={from} onChange={setFrom} options={[{ value: '', label: 'From anyone' }, ...(members ? Object.values(members).map((m) => m.user) : c.recipients ?? []).map((u) => ({ value: u.id, label: `From ${u.displayName}` }))]} /></div>}
+    <div className="min-h-0 flex-1 overflow-y-auto pb-4">{!l ? <div className="grid place-items-center p-8"><Spinner /></div> : !l.length ? <Empty title={kind === 'pins' ? 'Nothing pinned yet' : q || hasF || from ? 'No matches' : 'Find a message'}>{kind === 'pins' ? 'Right-click a message and choose Pin to keep it here.' : q || hasF || from ? 'Try fewer or different words.' : 'Search by words, or filter by person and type.'}</Empty> : <>{l.map((m) => <div key={m.id} className="relative mx-3 mb-2 rounded-xl border border-line bg-raised pt-7 pb-2"><div className="absolute top-2 right-3 left-4 flex text-xs text-faint"><span className="flex-1 truncate">{c.serverId ? '#' : ''}{channelName(useStore.getState(), m.channelId)}, {when(m.createdAt)}</span><button className="font-semibold text-accent-text" onClick={() => jumpTo(m.channelId, m.id)}>Jump</button></div><div className="[&_.msg]:mt-0 [&_.msg]:px-4 [&_.msg]:hover:bg-transparent"><Message m={m} head serverId={c.serverId} still /></div></div>)}{kind === 'search' && more && <div className="px-3"><Button small kind="soft" className="w-full" onClick={() => api.get<Msg[]>(url(l.at(-1)!.id)).then((x) => { setL([...l, ...x]); setMore(x.length === 25); }, fail)}>Show more</Button></div>}</>}</div>
+  </aside>;
+}
+export function Chat({ id }: { id: string }) {
+  const c = useStore((s) => s.channels[id]), name = useStore((s) => channelName(s, id)), panel = useStore((s) => s.panel), me = useStore((s) => s.me.id), mOpen = usePrefs((p) => p.membersOpen), mw = usePrefs((p) => p.membersWidth), setP = usePrefs((p) => p.set), inCall = useVoice((v) => v.channelId === id), call = useStore((s) => s.calls[id]);
+  if (!c) return <Empty title="Channel not found">It may have been deleted.</Empty>; if (c.type === 'voice') return <Stage id={id} />;
+  const other = c.type === 'dm' ? c.recipients?.find((r) => r.id !== me) : undefined, members = !!c.serverId || c.type === 'group';
+  return <div className="flex h-full"><section className="flex min-w-0 flex-1 flex-col">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line pr-3 pl-5">{c.serverId ? <Hash size={20} className="text-faint" /> : other ? <Avatar id={other.id} size={26} status /> : <Users size={19} className="text-faint" />}<h1 className="truncate text-base font-bold">{name}</h1>{c.topic && <><span className="mx-1.5 h-5 w-px bg-line" /><span title={c.topic} className="min-w-0 flex-1 truncate text-dim">{c.topic}</span></>}<span className="ml-auto" />
+      {!c.serverId && !inCall && <><Icon label={call ? 'Join call' : 'Start voice call'} side="bottom" onClick={() => join(id)}><Phone size={18} className={call ? 'text-ok' : ''} /></Icon><Icon label="Start video call" side="bottom" onClick={() => join(id, { video: true })}><Video size={19} /></Icon></>}{!c.serverId && <Icon label={c.type === 'group' ? 'Add people' : 'Create a group'} side="bottom" onClick={() => open({ t: 'group', channelId: c.type === 'group' ? id : undefined })}><UserPlus size={18} /></Icon>}
+      <Icon label="Pinned messages" side="bottom" on={panel === 'pins'} onClick={() => set({ panel: panel === 'pins' ? 'none' : 'pins' })}><Pin size={18} /></Icon><Icon label="Search" side="bottom" on={panel === 'search'} onClick={() => set({ panel: panel === 'search' ? 'none' : 'search' })}><Search size={18} /></Icon>{members && <Icon label={mOpen ? 'Hide members' : 'Show members'} side="bottom" on={mOpen} onClick={() => setP({ membersOpen: !mOpen })}><Users size={18} /></Icon>}</header>
+    {(inCall || call) && <div className="h-[44%] min-h-64 shrink-0 border-b border-line"><Stage id={id} embedded /></div>}
+    <List key={id} c={c} /><Composer key={`c${id}`} c={c} /><Typing c={c} /></section>
+    {panel !== 'none' ? <Side c={c} kind={panel} /> : members && mOpen && <><Drag inside label="Resize member list" onMove={(d) => setP({ membersWidth: Math.min(380, Math.max(180, usePrefs.getState().membersWidth - d)) })} /><aside style={{ width: mw }} className="shrink-0 border-l border-line"><Members c={c} /></aside></>}
+  </div>;
+}

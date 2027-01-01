@@ -1,0 +1,411 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String    @id
+  username        String    @unique
+  displayName     String
+  email           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  /// AES-256-GCM ciphertext. Never the raw secret.
+  totpSecret      String?
+  totpEnabled     Boolean   @default(false)
+  /// Last accepted TOTP step, so a code can't be replayed.
+  totpLastStep    Int       @default(0)
+  /// SHA-256 hashes, removed as they are used.
+  backupCodes     String[]  @default([])
+  status          String    @default("online")
+  customStatus    String    @default("")
+  bio             String    @default("")
+  avatarUrl       String?
+  bannerUrl       String?
+  accentColor     String?
+  profileEffect   String    @default("none")
+  badges          String[]  @default([])
+  privacy         Json      @default("{}")
+  isAdmin         Boolean   @default(false)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  sessions      Session[]
+  emailTokens   EmailToken[]
+  sentRequests  Friendship[]       @relation("requester")
+  gotRequests   Friendship[]       @relation("addressee")
+  blocks        Block[]            @relation("blocker")
+  blockedBy     Block[]            @relation("blocked")
+  ownedServers  Server[]
+  memberships   Member[]
+  recipientOf   ChannelRecipient[]
+  messages      Message[]
+  reactions     Reaction[]
+  uploads       Attachment[]
+  readStates    ReadState[]
+  notifySettings NotifySetting[]
+  invites       Invite[]
+  bans          Ban[]
+  auditEntries  AuditLog[]
+  reportsMade   Report[]           @relation("reporter")
+  reportsAbout  Report[]           @relation("target")
+}
+
+model Session {
+  id          String   @id
+  userId      String
+  /// SHA-256 of the current refresh token.
+  tokenHash   String   @unique
+  /// Previous token, accepted briefly in case a response was lost, then treated as theft.
+  prevHash    String?  @unique
+  rotatedAt   DateTime @default(now())
+  device      String
+  ip          String
+  createdAt   DateTime @default(now())
+  lastUsedAt  DateTime @default(now())
+  expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailToken {
+  id        String    @id
+  userId    String
+  kind      String
+  codeHash  String
+  /// New address, for email changes.
+  email     String?
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}
+
+model Friendship {
+  requesterId String
+  addresseeId String
+  accepted    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  requester   User     @relation("requester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User     @relation("addressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@id([requesterId, addresseeId])
+  @@index([addresseeId])
+}
+
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model Server {
+  id          String   @id
+  name        String
+  description String   @default("")
+  iconUrl     String?
+  bannerUrl   String?
+  isPublic    Boolean  @default(false)
+  ownerId     String
+  createdAt   DateTime @default(now())
+  owner       User     @relation(fields: [ownerId], references: [id])
+
+  members  Member[]
+  roles    Role[]
+  channels Channel[]
+  emojis   Emoji[]
+  sounds   Sound[]
+  invites  Invite[]
+  bans     Ban[]
+  audit    AuditLog[]
+  reports  Report[]
+
+  @@index([isPublic])
+}
+
+model Member {
+  serverId     String
+  userId       String
+  nick         String?
+  avatarUrl    String?
+  bannerUrl    String?
+  bio          String?
+  timeoutUntil DateTime?
+  /// Moderator mute and deafen. They survive a reconnect.
+  voiceMute    Boolean   @default(false)
+  voiceDeaf    Boolean   @default(false)
+  joinedAt     DateTime  @default(now())
+  server       Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roles        MemberRole[]
+
+  @@id([serverId, userId])
+  @@index([userId])
+}
+
+model Role {
+  id          String  @id
+  serverId    String
+  name        String
+  color       String?
+  permissions BigInt  @default(0)
+  position    Int     @default(0)
+  hoist       Boolean @default(false)
+  mentionable Boolean @default(false)
+  isDefault   Boolean @default(false)
+  server      Server  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  members     MemberRole[]
+
+  @@index([serverId])
+}
+
+model MemberRole {
+  serverId String
+  userId   String
+  roleId   String
+  member   Member @relation(fields: [serverId, userId], references: [serverId, userId], onDelete: Cascade)
+  role     Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, userId, roleId])
+  @@index([roleId])
+}
+
+model Channel {
+  id            String   @id
+  serverId      String?
+  /// text, voice, category, dm, group
+  type          String
+  name          String   @default("")
+  topic         String   @default("")
+  parentId      String?
+  position      Int      @default(0)
+  slowmode      Int      @default(0)
+  bitrate       Int      @default(64000)
+  userLimit     Int      @default(0)
+  ownerId       String?
+  iconUrl       String?
+  /// Sorted user ids for a DM, so a pair can only ever have one.
+  dmKey         String?  @unique
+  lastMessageId String?
+  createdAt     DateTime @default(now())
+  server        Server?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  parent        Channel? @relation("tree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Channel[] @relation("tree")
+
+  overwrites Overwrite[]
+  recipients ChannelRecipient[]
+  messages   Message[]
+  readStates ReadState[]
+
+  @@index([serverId])
+}
+
+model ChannelRecipient {
+  channelId String
+  userId    String
+  /// Hidden from this person's list until the next message.
+  closed    Boolean  @default(false)
+  addedAt   DateTime @default(now())
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+model Overwrite {
+  channelId  String
+  targetType String
+  targetId   String
+  allow      BigInt  @default(0)
+  deny       BigInt  @default(0)
+  channel    Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, targetType, targetId])
+}
+
+model Message {
+  id              String    @id
+  channelId       String
+  authorId        String
+  type            String    @default("default")
+  content         String    @default("")
+  replyToId       String?
+  hasReply        Boolean   @default(false)
+  mentionUserIds  String[]  @default([])
+  mentionRoleIds  String[]  @default([])
+  mentionEveryone Boolean   @default(false)
+  embeds          Json      @default("[]")
+  extra           Json?
+  pinnedAt        DateTime?
+  editedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  channel         Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  author          User      @relation(fields: [authorId], references: [id])
+  replyTo         Message?  @relation("reply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies         Message[] @relation("reply")
+  attachments     Attachment[]
+  reactions       Reaction[]
+
+  @@index([channelId, id(sort: Desc)])
+  @@index([authorId])
+  @@index([replyToId])
+  @@index([channelId, pinnedAt])
+}
+
+model Attachment {
+  id          String   @id
+  messageId   String?
+  uploaderId  String
+  key         String   @unique
+  filename    String
+  contentType String
+  size        Int
+  width       Int?
+  height      Int?
+  spoiler     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  message     Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  uploader    User     @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([uploaderId])
+}
+
+model Reaction {
+  messageId String
+  userId    String
+  /// A unicode emoji, or name:id for a server emoji.
+  emoji     String
+  createdAt DateTime @default(now())
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([messageId, emoji, userId])
+  @@index([userId])
+}
+
+model Emoji {
+  id       String  @id
+  serverId String
+  name     String
+  url      String
+  animated Boolean @default(false)
+  server   Server  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, name])
+}
+
+model Sound {
+  id         String @id
+  serverId   String
+  name       String
+  emoji      String @default("🔊")
+  url        String
+  uploaderId String
+  server     Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId])
+}
+
+model ReadState {
+  userId     String
+  channelId  String
+  lastReadId String?
+  mentions   Int     @default(0)
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel    Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([channelId])
+}
+
+model NotifySetting {
+  userId     String
+  /// A server or channel id.
+  targetId   String
+  level      String    @default("all")
+  mutedUntil DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, targetId])
+}
+
+model Invite {
+  code      String    @id
+  serverId  String
+  channelId String?
+  creatorId String
+  maxUses   Int       @default(0)
+  uses      Int       @default(0)
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  server    Server    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  creator   User      @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+
+  @@index([serverId])
+}
+
+model Ban {
+  serverId  String
+  userId    String
+  actorId   String
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, userId])
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id
+  serverId   String
+  actorId    String?
+  action     String
+  targetId   String?
+  targetName String?
+  changes    Json?
+  reason     String?
+  createdAt  DateTime @default(now())
+  server     Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([serverId, id(sort: Desc)])
+}
+
+model Report {
+  id         String   @id
+  reporterId String?
+  targetId   String?
+  /// Null for reports from DMs, which go to the instance admin.
+  serverId   String?
+  channelId  String?
+  messageId  String?
+  reason     String
+  details    String   @default("")
+  /// Copy of the message, kept in case it is deleted.
+  excerpt    String   @default("")
+  status     String   @default("open")
+  createdAt  DateTime @default(now())
+  reporter   User?    @relation("reporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  target     User?    @relation("target", fields: [targetId], references: [id], onDelete: SetNull)
+  server     Server?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, status])
+}

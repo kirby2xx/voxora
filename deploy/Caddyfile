@@ -1,0 +1,11 @@
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# Voice signalling goes to LiveKit. Its admin interface is not exposed.
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+	handle {
+		reverse_proxy server:4000
+	}
+}

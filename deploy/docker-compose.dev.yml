@@ -1,0 +1,13 @@
+# Just the services the backend needs while developing. Everything is on localhost.
+name: voxora-dev
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: voxora, POSTGRES_PASSWORD: voxora, POSTGRES_DB: voxora }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [dev-database:/var/lib/postgresql/data]
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports: ["127.0.0.1:7880:7880", "127.0.0.1:7881:7881", "127.0.0.1:7882:7882/udp"]
+volumes: { dev-database: {} }

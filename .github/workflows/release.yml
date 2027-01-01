@@ -1,0 +1,24 @@
+# Push a tag such as v1.0.1 to build on Windows and publish a release that installed copies can update to.
+name: Release
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  windows:
+    # 1.0.0 was published by hand.
+    if: github.ref_name != 'v1.0.0'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm test -w desktop
+      - run: npm run build -w desktop
+      - run: npx electron-builder --win --x64 --publish always
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}

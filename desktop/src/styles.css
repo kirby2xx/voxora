@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
+@import '@fontsource-variable/jetbrains-mono';
+
+@theme inline {
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-hover: var(--hover); --color-active: var(--active); --color-line: var(--line);
+  --color-text: var(--text); --color-dim: var(--dim); --color-faint: var(--faint);
+  --color-accent: var(--accent); --color-accent-text: var(--accent-text); --color-accent-soft: var(--accent-soft); --color-on-accent: var(--on-accent);
+  --color-ok: #3ddc97; --color-warn: #f5b84b; --color-bad: #f2555a;
+  --font-sans: 'Onest Variable', 'Segoe UI', system-ui, sans-serif; --font-mono: 'JetBrains Mono Variable', Consolas, monospace;
+  --radius-md: calc(8px * var(--round)); --radius-lg: calc(11px * var(--round)); --radius-xl: calc(15px * var(--round)); --radius-2xl: calc(20px * var(--round));
+}
+:root {
+  color-scheme: dark; --round: 1;
+  --bg: #000; --panel: #0c0c0e; --raised: #16161a; --hover: #ffffff0d; --active: #ffffff17; --line: #ffffff12;
+  --text: #ececf1; --dim: #a3a2ad; --faint: #7b7a86;
+  --accent: #8b5cf6; --accent-text: #b79cff; --accent-soft: #8b5cf626; --on-accent: #fff; --gap: 8px;
+}
+html { font-size: calc(16px * var(--zoom, 1)) }
+html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(--text); overflow: hidden }
+body { font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.45; -webkit-font-smoothing: antialiased; user-select: none }
+.selectable, .selectable * { user-select: text }
+.drag { -webkit-app-region: drag } .nodrag, button, input, textarea, select, a { -webkit-app-region: no-drag }
+button { cursor: pointer } button:disabled { cursor: not-allowed }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px }
+input:focus-visible, textarea:focus-visible { outline: none }
+::selection { background: color-mix(in srgb, var(--accent) 55%, transparent) }
+::-webkit-scrollbar { width: 10px; height: 10px } ::-webkit-scrollbar-thumb { background: transparent; border: 3px solid transparent; border-radius: 8px; background-clip: content-box } *:hover::-webkit-scrollbar-thumb { background-color: #ffffff26 } ::-webkit-scrollbar-thumb:hover { background-color: #ffffff40 } ::-webkit-scrollbar-corner { background: transparent }
+.no-bar::-webkit-scrollbar { display: none }
+input[type='range'] { appearance: none; height: 20px; background: transparent; width: 100%; --v: 50% }
+input[type='range']::-webkit-slider-runnable-track { height: 5px; border-radius: 9px; background: linear-gradient(to right, var(--accent) var(--v), var(--active) var(--v)) }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 9px; background: #fff; box-shadow: 0 1px 4px #0009 }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px) } }
+@keyframes pop { from { opacity: 0; transform: scale(0.96) } }
+@keyframes fade { from { opacity: 0 } }
+@keyframes bar { 0%, 100% { transform: scaleY(0.45) } 50% { transform: scaleY(1) } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-ok) 60%, transparent) } 100% { box-shadow: 0 0 0 16px transparent } }
+@keyframes flash { 0%, 60% { background: var(--accent-soft) } 100% { background: transparent } }
+@keyframes drift { to { transform: translate3d(0, -130%, 0) } }
+@keyframes sweep { to { background-position: 0 200% } }
+@keyframes turn { to { transform: rotate(1turn) } }
+.a-rise { animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards } .a-pop { animation: pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards } .a-fade { animation: fade 0.18s backwards } .a-flash { animation: flash 2s } .a-ring { animation: ring 1.3s infinite }
+.logo-live rect { transform-box: fill-box; transform-origin: center; animation: bar 1.1s ease-in-out infinite } .logo-live rect:nth-child(2), .logo-live rect:nth-child(4) { animation-delay: 0.14s } .logo-live rect:nth-child(3) { animation-delay: 0.28s }
+[data-motion='off'] *, [data-motion='off'] *::before, [data-motion='off'] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion='on']) *, html:not([data-motion='on']) *::before, html:not([data-motion='on']) *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important } }
+[data-contrast='high'] { --dim: #cfcfd8; --faint: #b3b2bf; --line: #ffffff38 }
+[data-underline='on'] .md a { text-decoration: underline }
+
+.panel { background: var(--panel); border-radius: var(--radius-xl); overflow: hidden }
+.msg { content-visibility: auto; contain-intrinsic-size: auto 52px } .msg:hover, .msg:focus-within { content-visibility: visible; z-index: 5 }
+.md { overflow-wrap: anywhere; white-space: pre-wrap } .md a { color: var(--accent-text) } .md a:hover { text-decoration: underline }
+.md h1 { font-size: 1.4em; font-weight: 700 } .md h2 { font-size: 1.2em; font-weight: 700 } .md h3 { font-size: 1.05em; font-weight: 700 }
+.md blockquote { border-left: 3px solid var(--active); padding-left: 10px; color: var(--dim) } .md ul { list-style: disc; padding-left: 22px } .md ol { list-style: decimal; padding-left: 24px } .md ul, .md ol { white-space: normal }
+.md code { font-family: var(--font-mono); font-size: 0.88em; background: var(--raised); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px } .md pre { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-lg); margin: 5px 0; overflow: auto; max-height: 420px } .md pre code { display: block; background: none; border: 0; padding: 10px 12px; white-space: pre }
+.mention { background: var(--accent-soft); color: var(--accent-text); border-radius: 5px; padding: 0 4px; font-weight: 500 } button.mention:hover { background: var(--accent); color: var(--on-accent) }
+.spoiler { background: #34343d; color: transparent; border-radius: 4px; cursor: pointer } .spoiler * { visibility: hidden } .spoiler.open { background: var(--hover); color: inherit; cursor: auto } .spoiler.open * { visibility: visible }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #c792ea } .hljs-string, .hljs-attr { color: #a5e075 } .hljs-number, .hljs-built_in, .hljs-type { color: #f6a96c } .hljs-comment { color: #7b7a86 } .hljs-title, .hljs-name { color: #82b1ff } .hljs-variable, .hljs-attribute { color: #89ddff }
+.emoji { display: inline-block; height: 1.4em; width: auto; vertical-align: -0.3em; object-fit: contain }
+
+.fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
+.fx-aurora { background: conic-gradient(from 90deg at 50% 120%, transparent, var(--fx) 15%, transparent 30%, #3ddc9766 45%, transparent 60%); filter: blur(28px); opacity: 0.55 } .fx-aurora::after { content: ''; position: absolute; inset: -60%; background: conic-gradient(transparent, var(--fx), transparent 40%); animation: turn 9s linear infinite }
+.fx-scanline { background: repeating-linear-gradient(0deg, transparent 0 3px, color-mix(in srgb, var(--fx) 26%, transparent) 3px 4px); } .fx-scanline::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, color-mix(in srgb, var(--fx) 60%, transparent) 50%, transparent 60%) 0 0 / 100% 200%; animation: sweep 3.5s linear infinite }
+.fx-pulse { animation: bar 2.4s ease-in-out infinite; background: radial-gradient(circle at 50% 100%, var(--fx), transparent 65%); opacity: 0.6; transform-origin: bottom }
+.fx i { position: absolute; bottom: -8px; border-radius: 9px; background: var(--fx); animation: drift linear infinite; height: 100% ; background: none } .fx i::after { content: ''; position: absolute; bottom: 0; width: var(--s); height: var(--s); border-radius: 50%; background: var(--c, var(--fx)); box-shadow: 0 0 6px var(--c, var(--fx)) }

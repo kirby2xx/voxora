@@ -1,0 +1,30 @@
+# Builds on Windows, installs the result, starts it, then uninstalls it.
+name: Windows check
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run typecheck
+      - run: npm test -w desktop
+      - run: npm run dist:win
+      - name: Install, start and uninstall
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\VoxoraInstall"
+          Start-Process desktop\release\Voxora-Setup.exe -ArgumentList '/S', "/D=$dir" -Wait
+          if (-not (Test-Path "$dir\Voxora.exe")) { throw 'not installed' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Voxora.lnk")) { throw 'no desktop shortcut' }
+          if (-not (Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter Voxora.lnk)) { throw 'no Start menu shortcut' }
+          cd desktop; node scripts/windows-check.mjs "$dir\Voxora.exe"; if ($LASTEXITCODE) { exit 1 }; cd ..
+          Get-Process Voxora -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          Start-Process "$dir\Uninstall Voxora.exe" -ArgumentList '/S' -Wait; Start-Sleep 12
+          if (Test-Path "$dir\Voxora.exe") { throw 'not uninstalled' }
+          Write-Host 'Installed, started and uninstalled'

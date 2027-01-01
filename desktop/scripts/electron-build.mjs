@@ -1,0 +1,2 @@
+import { build } from 'esbuild';
+export const electron = (watch = false) => build({ entryPoints: { main: 'electron/main.ts', preload: 'electron/preload.ts', 'overlay-preload': 'electron/overlay-preload.ts' }, outdir: 'dist/electron', outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron', 'koffi'], minify: !watch, sourcemap: watch });

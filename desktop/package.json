@@ -1,0 +1,52 @@
+{
+  "name": "voxora-desktop",
+  "productName": "Voxora",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Voxora desktop",
+  "author": {
+    "name": "kirby2xx",
+    "url": "https://github.com/kirby2xx"
+  },
+  "main": "dist/electron/main.cjs",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "electron .",
+    "test:e2e": "node scripts/e2e.mjs",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "koffi": "^3.6.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
+    "@fontsource-variable/onest": "^6.0.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "45.8.3",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "livekit-client": "^2.26.3",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^1.98.0",
+    "playwright-core": "^1.66.1",
+    "png-to-ico": "^3.0.2",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "socket.io-client": "^4.8.4",
+    "tailwindcss": "^4.3.5",
+    "unicode-emoji-json": "^0.9.0",
+    "vite": "^8.4.6",
+    "zustand": "^5.1.1",
+    "electron-updater": "^6.8.11"
+  },
+  "homepage": "https://github.com/kirby2xx/voxora"
+}
