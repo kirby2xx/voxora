@@ -12,6 +12,7 @@ import { presencesOf } from '../realtime/presence.js';
 import * as voice from '../realtime/voice.js';
 import { bust, channel, guild, member, need, permsIn, type MemberCtx } from '../services/access.js';
 import { audit } from '../services/audit.js';
+import { fetchTemplate } from '../services/discordTemplate.js';
 import { post } from '../services/messages.js';
 import { memberInclude, memberOut, publicUser, roleOut, userSelect } from '../services/serialize.js';
 import { auth } from '../services/sessions.js';
@@ -41,6 +42,23 @@ r.post('/servers', limit('server-create', 10, 3600), async (req, res) => {
   ] });
   await refreshMember(sid, me);
   res.status(201).json({ id: sid });
+});
+/** Shows what a Discord template contains. Nothing is created yet. */
+const linkIn = z.string().trim().min(2).max(200);
+r.post('/templates/discord/preview', limit('template', 20, 300), async (req, res) => {
+  const t = await fetchTemplate(parse(z.object({ link: linkIn }), req.body).link);
+  res.json({ name: t.name, notes: t.notes, roles: t.roles.filter((x) => !x.isDefault).reverse().map((x) => ({ name: x.name, color: x.color })), channels: t.channels.map((c) => ({ id: c.id, type: c.type, name: c.name, parentId: c.parentId, position: c.position, locked: t.overwrites.some((o) => o.channelId === c.id && o.deny & P.VIEW_CHANNEL) })) });
+});
+r.post('/templates/discord', limit('server-create', 10, 3600), async (req, res) => {
+  const b = parse(z.object({ link: linkIn, name, iconUrl: fileUrl('icon').nullable().optional() }), req.body), me = req.userId;
+  if ((await db.member.count({ where: { userId: me } })) >= LIMITS.serversPerUser) throw bad('You’ve reached the limit of 100 servers.');
+  const t = await fetchTemplate(b.link), sid = newId(), cats = t.channels.filter((c) => c.type === 'category'), rest = t.channels.filter((c) => c.type !== 'category');
+  await db.$transaction([
+    db.server.create({ data: { id: sid, name: b.name, description: t.description, iconUrl: b.iconUrl, ownerId: me, members: { create: { userId: me } } } }), db.role.createMany({ data: t.roles.map((x) => ({ ...x, serverId: sid })) }),
+    db.channel.createMany({ data: cats.map((c) => ({ ...c, serverId: sid })) }), db.channel.createMany({ data: rest.map((c) => ({ ...c, serverId: sid })) }), db.overwrite.createMany({ data: t.overwrites }),
+  ]);
+  await audit(sid, me, 'server.import', { id: sid, name: b.name, changes: { from: 'Discord template', channels: t.channels.length, roles: t.roles.length - 1 } });
+  await refreshMember(sid, me); res.status(201).json({ id: sid, notes: t.notes });
 });
 r.get('/servers/discover', async (req, res) => {
   const q = String(req.query.q ?? '').slice(0, 60);

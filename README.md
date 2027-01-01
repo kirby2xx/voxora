@@ -11,7 +11,7 @@ A voice, video and text app for gamers and private groups, running on a server y
 1. Install `Voxora-Setup.exe` from the [latest release](https://github.com/kirby2xx/voxora/releases/latest).
 2. Choose **Host on this PC** and create your account.
 3. For friends outside your home, install [Tailscale](https://tailscale.com/download) (free) and [share your PC](https://tailscale.com/kb/1084/sharing) with them.
-4. Create a server, choose **Invite people** and send them the link.
+4. Create a server, choose **Invite people** and send them the link. Coming from Discord? Press **+**, then **Import from Discord**, and paste your server's template link.
 
 **To join a friend**
 

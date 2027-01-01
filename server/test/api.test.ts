@@ -162,6 +162,16 @@ test('permissions are enforced on the server', async () => {
   const log = await ana.get(`/api/servers/${sid}/audit`); assert.ok(log.some((a: Any) => a.action === 'member.kick' && a.actor.username === 'ben' && a.reason === 'test'));
   await ana.put(`/api/servers/${sid}/bans/${cat.user.id}`, { reason: 'x' }); await cat.post(`/api/invites/${(await ana.post(`/api/servers/${sid}/invites`)).code}/join`, {}, 403); await ana.del(`/api/servers/${sid}/bans/${cat.user.id}`);
 });
+test('importing a Discord template', async () => {
+  await import('./fixtures/fake-discord.js');
+  await ana.post('/api/templates/discord/preview', { link: 'https://evil.example/x' }, 400); await ana.post('/api/templates/discord/preview', { link: 'https://discord.new/gone' }, 404);
+  const pre = await ana.post('/api/templates/discord/preview', { link: 'https://discord.new/clan123' }); assert.equal(pre.name, 'Clan HQ'); assert.deepEqual(pre.roles.map((r: { name: string }) => r.name), ['Owner', 'Mod', 'Member']); assert.equal(pre.channels.length, 6);
+  const { id } = await ana.post('/api/templates/discord', { link: 'https://discord.new/clan123', name: 'My Clan' }, 201), s = await ana.until('server:set', (x) => x.id === id); assert.equal(s.name, 'My Clan'); assert.equal(s.channels.length, 6); assert.equal(s.roles.length, 4);
+  const inv = await ana.post(`/api/servers/${id}/invites`, {}, 201); await ben.post(`/api/invites/${inv.code}/join`, {});
+  const seen = (await ben.until('server:set', (x) => x.id === id)).channels.map((c: { name: string }) => c.name); assert.ok(seen.includes('general')); assert.ok(!seen.includes('mods'), 'a private channel stays private');
+  const ch = s.channels.find((c: { name: string }) => c.name === 'general'); await ben.post(`/api/channels/${ch.id}/messages`, { content: 'hello' }, 201);
+  await ana.post(`/api/servers/${id}/delete`, { password: 'correct horse 42' });
+});
 test('uploads are checked by content, and served safely', async () => {
   const up = async (c: Client, kind: string, data: Buffer, name: string, e = 200) => { const f = new FormData(); f.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), name); return c.call('POST', `/api/../uploads/${kind}`.replace('/api/..', ''), f, e); };
   const png = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#80f' } }).png().toBuffer();

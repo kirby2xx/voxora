@@ -1,6 +1,6 @@
 # Feature status
 
-Version 1.1.0. This says plainly what has been proven and what hasn't.
+Version 1.2.0. This says plainly what has been proven and what hasn't.
 
 ## Tested with two accounts in two running copies of the app
 
@@ -20,6 +20,7 @@ The Windows check runs on a machine with no graphics card, sound or games. Try t
 
 - Push to talk while a game is in front, and recognising a real game
 - The tray icon and starting with Windows
+- **Importing a Discord template.** Tested from link to finished server using a sample in Discord's documented format. It hasn't yet been run against Discord itself.
 - Hosting over Tailscale between two real homes
 - Sharing one application's sound, and leaving Voxora's own sound out of a stream. This relies on Chromium support that Electron doesn't document yet. If Windows refuses, you're told the stream has no sound
 - Graphics card encoding on AMD, NVIDIA and Intel. Stream stats show which one is really in use
@@ -40,6 +41,7 @@ The Docker Compose files were checked for validity and each build step was run b
 
 ## Limits
 
+- Discord templates hold no messages, members, emoji or bots, so those can't be imported. Forum, media and announcement channels become text channels, stages become voice channels, and permissions set for one person are dropped. Permissions Voxora doesn't have, such as threads and events, are ignored.
 - The overlay can't appear over exclusive full-screen games. That needs code inside the game, which anti-cheat software punishes.
 - "Invite to play" can launch Steam games and bring friends into your voice channel. It can't join a friend's lobby.
 - Messages are encrypted in transit but not end to end. Whoever hosts the server can read them.
