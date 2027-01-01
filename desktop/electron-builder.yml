@@ -7,7 +7,8 @@ files:
   - package.json
   - '!**/*.map'
   # Keep only the Windows build of the one native module.
-  - '!node_modules/koffi/{src,doc,vendor}/**'
+  - '!node_modules/koffi/{doc,vendor,lib}/**'
+  - '!node_modules/koffi/src/**/*.{cc,hh,c,h,S,asm,inc,txt}'
   - '!node_modules/@koromix/koffi-{linux,darwin,freebsd,openbsd,musl}*/**'
   - '!node_modules/@koromix/koffi-win32-{ia32,arm64}/**'
 asar: true
