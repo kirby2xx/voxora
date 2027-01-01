@@ -1,6 +1,6 @@
 # Feature status
 
-Version 1.0.0. This says plainly what has been proven and what hasn't.
+Version 1.0.1. This says plainly what has been proven and what hasn't.
 
 ## Tested with two accounts in two running copies of the app
 
@@ -25,7 +25,7 @@ The Windows check runs on a machine with no graphics card, sound or games. Try t
 - 1440p and 4K, and 60 FPS. Streaming was tested at 720p and 30 FPS
 - The overlay over a running game, and Windows notifications
 
-The Docker Compose files were checked for validity and each build step was run by hand, but the full stack hasn't been started in Docker yet. Automatic updates haven't been exercised yet, because there has only been one release.
+The Docker Compose files were checked for validity and each build step was run by hand, but the full stack hasn't been started in Docker yet. Automatic updates haven't been exercised yet, because this is the first release with an update feed.
 
 ## Needs something from you
 

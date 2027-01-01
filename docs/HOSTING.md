@@ -32,7 +32,7 @@ You need a Linux VPS with at least 2 GB of memory, and a domain or subdomain.
    ```
 
    Enter your domain when asked. The certificate is fetched and renewed automatically.
-5. In the Voxora app, enter your domain as the server address. **Create your own account first**, because the first account becomes the admin.
+5. Put `https://` and your domain in `server.json` ([see below](#point-the-app-at-your-server)), then open Voxora and sign up. **Create your own account first**, because the first account becomes the admin.
 
 Check it's healthy at `https://chat.example.com/health/ready`.
 
@@ -50,9 +50,21 @@ Check it's healthy at `https://chat.example.com/health/ready`.
 
    Leave the domain empty. For the IP address, enter your Tailscale address, or your home network address if everyone is in the house.
 4. If Windows Firewall asks, allow Docker. The ports are 4000, 7880 and 7881 TCP, and 7882 UDP.
-5. In the app, everyone enters `http://YOUR-ADDRESS:4000`. The app warns that it isn't HTTPS. That's expected here.
+5. Put `http://YOUR-ADDRESS:4000` in `server.json` ([see below](#point-the-app-at-your-server)), then open Voxora and sign up. Sign-in notes that the connection isn't encrypted. That's expected here.
 
 The server is only available while your PC is on.
+
+## Point the app at your server
+
+People never type an address. The app reads it from [`server.json`](../server.json) in this repository, so set it once, in the GitHub website if you like:
+
+```json
+{ "server": "https://chat.example.com" }
+```
+
+Every copy of the app picks it up the next time it opens, within a few minutes of the change. Until it's set, the app shows the sign-in screen and says Voxora isn't online yet. If you move the server later, change it here.
+
+This file is public, so the address is too. Set `REGISTRATION=code` if only people you invite should be able to sign up. To use some other server in just one copy of the app, choose **Use your own server** under sign-in.
 
 ## Settings
 

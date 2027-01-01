@@ -23,7 +23,7 @@ Settings > Privacy and safety shows this list and lets you download your data. V
 - **Link previews and GIFs** are fetched by your server, so the sites see its address and not yours. Hosts can turn previews off.
 - **GIF search**, if the host sets it up, sends your search words to GIPHY through the server.
 - **Spell check** may download a dictionary from Google once. You can turn it off under Advanced.
-- **Update checks** contact GitHub.
+- **GitHub** is contacted for update checks, and at start to look up the server's address.
 
 ## How it's protected
 

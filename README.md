@@ -6,9 +6,9 @@ A voice, video and text app for gamers and private groups, running on a server y
 
 ## Get started
 
-1. **Host a server.** One person in the group does this once. Follow [docs/HOSTING.md](docs/HOSTING.md). It takes Docker and about ten minutes.
+1. **Host a server.** One person in the group does this once. Follow [docs/HOSTING.md](docs/HOSTING.md). It takes Docker and about ten minutes. Then put its address in [`server.json`](server.json), once, so every copy of the app finds it.
 2. **Install the app.** Run `Voxora-Setup.exe`, or use `Voxora-Portable.exe` without installing.
-3. **Connect.** Enter your server's address, create an account, and send your friends an invite link.
+3. **Sign up.** The app opens straight to sign-in. Create an account and send your friends an invite link.
 
 The first account created on a server becomes its admin.
 

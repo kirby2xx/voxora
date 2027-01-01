@@ -10,7 +10,7 @@ npm run db:generate
 npm run dev -- --second                 # backend plus two app windows, each with its own account
 ```
 
-Connect both windows to `http://localhost:4000`. Leave off `-- --second` for a single window. Without email set up, verification codes are printed in the backend's log.
+In each window choose **Use your own server** and enter `http://localhost:4000`. Leave off `-- --second` for a single window. Without email set up, verification codes are printed in the backend's log.
 
 ## Checks
 
