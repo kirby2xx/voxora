@@ -17,7 +17,7 @@ export { Prisma } from './generated/prisma/client.js';
  */
 export async function migrate() {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const dir = [path.join(here, '../prisma/migrations'), path.resolve('prisma/migrations')].find((d) => existsSync(d));
+  const dir = [path.join(here, '../prisma/migrations'), path.join(here, 'prisma/migrations'), path.resolve('prisma/migrations')].find((d) => existsSync(d));
   if (!dir) throw new Error('prisma/migrations was not found next to the server.');
   let client: pg.Client;
   for (let attempt = 1; ; attempt++) {

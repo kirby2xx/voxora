@@ -10,7 +10,7 @@ npm run db:generate
 npm run dev -- --second                 # backend plus two app windows, each with its own account
 ```
 
-In each window choose **Use your own server** and enter `http://localhost:4000`. Leave off `-- --second` for a single window. Without email set up, verification codes are printed in the backend's log.
+In each window choose **Join a friend** and enter `http://localhost:4000`. Leave off `-- --second` for a single window. Without email set up, verification codes are printed in the backend's log.
 
 ## Checks
 
@@ -32,6 +32,8 @@ On Windows:
 npm install
 npm run dist:win
 ```
+
+This also runs `host:files`, which downloads PostgreSQL and LiveKit for **Host on this PC** and checks them.
 
 `desktop/release` then holds `Voxora-Setup.exe`, `Voxora-Portable.exe` and `latest.yml`. Change the version in `desktop/package.json` before each release. To change the logo, edit `desktop/build/logo.svg` and run `node scripts/icons.mjs` in `desktop`.
 

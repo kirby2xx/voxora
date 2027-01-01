@@ -1,7 +1,7 @@
 {
   "name": "voxora-desktop",
   "productName": "Voxora",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Voxora desktop",
@@ -15,8 +15,9 @@
     "build": "node scripts/build.mjs",
     "start": "electron .",
     "test:e2e": "node scripts/e2e.mjs",
-    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
-    "test": "node --import tsx --test test/*.test.ts"
+    "dist:win": "npm run build && npm run host:files -- win32 && electron-builder --win --x64 --publish never",
+    "test": "node --import tsx --test test/*.test.ts",
+    "host:files": "node scripts/host-files.mjs"
   },
   "dependencies": {
     "koffi": "^3.6.0"

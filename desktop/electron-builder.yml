@@ -13,6 +13,12 @@ files:
   - '!node_modules/@koromix/koffi-win32-{ia32,arm64}/**'
 asar: true
 asarUnpack: ['node_modules/koffi/**', 'node_modules/@koromix/**']
+# The server that "Host on this PC" runs. Collected by scripts/host-files.mjs.
+win:
+  icon: build/icon.ico
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+  extraResources: [{ from: host/win32, to: host }]
+linux: { extraResources: [{ from: host/linux, to: host }] }
 npmRebuild: false
 electronLanguages: [en-US, en-GB]
 # Locks the finished program down further: it can't be started as plain Node, and it only loads its own untouched files.
@@ -23,9 +29,6 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
 protocols: [{ name: Voxora invite, schemes: [voxora] }]
-win:
-  icon: build/icon.ico
-  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
 nsis:
   artifactName: Voxora-Setup.${ext}
   oneClick: false

@@ -10,3 +10,4 @@ deploy/backups/*
 server/src/generated/
 *.log
 .DS_Store
+desktop/host/

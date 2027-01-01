@@ -1,6 +1,6 @@
 # Feature status
 
-Version 1.0.1. This says plainly what has been proven and what hasn't.
+Version 1.1.0. This says plainly what has been proven and what hasn't.
 
 ## Tested with two accounts in two running copies of the app
 
@@ -12,7 +12,7 @@ Email codes and password recovery, two-factor and backup codes, session theft de
 
 ## Checked on real Windows by the "Windows check" workflow
 
-Installing, desktop and Start menu shortcuts, starting, and uninstalling. A real push-to-talk key press. Listing running programs for game detection. Listing screens and windows to share. Encrypting the saved sign-in.
+Installing, desktop and Start menu shortcuts, starting, and uninstalling. A real push-to-talk key press. Listing running programs for game detection. Listing screens and windows to share. Encrypting the saved sign-in. **Host on this PC**: one copy of the app hosts, a second joins by invite link, and they chat, talk and share a webcam. Hosting also resumes after the app is killed.
 
 ## Built, but not yet tried on a gaming PC
 
@@ -20,6 +20,7 @@ The Windows check runs on a machine with no graphics card, sound or games. Try t
 
 - Push to talk while a game is in front, and recognising a real game
 - The tray icon and starting with Windows
+- Hosting over Tailscale between two real homes
 - Sharing one application's sound, and leaving Voxora's own sound out of a stream. This relies on Chromium support that Electron doesn't document yet. If Windows refuses, you're told the stream has no sound
 - Graphics card encoding on AMD, NVIDIA and Intel. Stream stats show which one is really in use
 - 1440p and 4K, and 60 FPS. Streaming was tested at 720p and 30 FPS

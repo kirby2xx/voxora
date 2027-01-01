@@ -1,12 +1,13 @@
 import { Check, CircleAlert, X } from 'lucide-react';
 import { lazy, Suspense, useEffect } from 'react';
 import { markRead } from './lib/actions';
-import { boot } from './lib/servers';
-import { socket, totalBadge } from './lib/socket';
+import { boot, pickServer, reachable } from './lib/servers';
+import { serverUrl } from './lib/api';
+import { drop, socket, totalBadge } from './lib/socket';
 import { leave, setDeaf, setMute, setPtt, stopShare, useVoice } from './lib/voice';
 import { applyTheme, prefs, usePrefs } from './state/prefs';
 import { close, get, go, open, orderChannels, set, useStore, visit, type Modal } from './state/store';
-import { Auth, Loading, Offline, PickServer } from './components/Auth';
+import { Auth, Hosting, Loading, Offline, PickServer } from './components/Auth';
 import { Chat } from './components/Chat';
 import { Discover, Friends } from './components/Home';
 import { ChannelSettings, Confirm, CreateChannel, CreateServer, GameInviteModal, GroupModal, ImageView, InviteModal, JoinServer, ReportModal, ScreenPicker, ServerProfile, Switcher, VerifyModal } from './components/Modals';
@@ -40,13 +41,13 @@ export function App() {
     const n = window.voxora, off = [
       n.hotkeys.onAction((a, down) => { const v = useVoice.getState(); if (a === 'ptt') return setPtt(down); if (!down) return; if (a === 'toggleMute') setMute(!v.mute); if (a === 'toggleDeafen') setDeaf(!v.deaf); if (a === 'disconnect' && v.channelId) void leave(); if (a === 'toggleStream' && v.status === 'connected') { if (v.sharing) void stopShare(); else if (v.canStream) open({ t: 'screen' }); } }),
       n.onTray((a) => { const v = useVoice.getState(); if (a === 'mute') setMute(!v.mute); if (a === 'deafen') setDeaf(!v.deaf); if (a === 'disconnect') void leave(); if (a === 'settings' && get().phase === 'ready') open({ t: 'settings' }); }),
-      n.onNotifyClick((t) => (t === 'friends' ? go(null, null) : visit(t))), n.updates.onStatus((u) => set({ update: u })), n.onLink((l) => { const c = l.split('|')[0]!; const go1 = () => open({ t: 'join', code: c }); if (get().phase === 'ready') go1(); else { const u = useStore.subscribe((s) => { if (s.phase === 'ready') { u(); go1(); } }); } }),
+      n.onNotifyClick((t) => (t === 'friends' ? go(null, null) : visit(t))), n.updates.onStatus((u) => set({ update: u })), n.host.onStatus((h) => set({ host: h })), n.onLink((l) => { const [c, sv] = l.split('|') as [string, string?]; let at = ''; try { at = sv ? new URL(decodeURIComponent(sv)).origin : ''; } catch { /* no usable address in the link */ } const go1 = () => open({ t: 'join', code: c }); if (at && at !== reachable(serverUrl())) { const link = `${at}/invite/${c}`; if (get().phase === 'ready') open({ t: 'confirm', title: 'That invite is for another server', body: `Leave this one and connect to ${at}? You can switch back in Settings.`, yes: 'Switch', run: () => { void leave(); drop(); pickServer(link); } }); else pickServer(link); return; } if (get().phase === 'ready') go1(); else { const u = useStore.subscribe((s) => { if (s.phase === 'ready') { u(); go1(); } }); } }),
       n.games.onChange((g) => { set({ game: g }); const s = get(), sk = socket(); if (!sk || s.phase !== 'ready') return; sk.emit('presence:set', { activity: g && { name: g.name, appId: g.appId, startedAt: g.startedAt } }); const want = g ? prefs().gameRules[g.name.toLowerCase()]?.dnd ?? prefs().autoDnd : false; if (want && s.me.status === 'online') { before = 'online'; sk.emit('presence:set', { status: 'dnd' }); set({ me: { ...s.me, status: 'dnd' } }); } else if (!want && before) { if (s.me.status === 'dnd') { sk.emit('presence:set', { status: 'online' }); set({ me: { ...s.me, status: 'online' } }); } before = null; } }),
-    ]; void n.updates.status().then((u) => set({ update: u })); addEventListener('keydown', shortcuts);
+    ]; void n.host.status().then((h) => set({ host: h })); void n.updates.status().then((u) => set({ update: u })); addEventListener('keydown', shortcuts);
     let afk = false; const idle = setInterval(() => { const m = prefs().autoIdle; void n.system.idleSeconds().then((s) => { const now = m > 0 && s > m * 60; if (now !== afk) { afk = now; socket()?.emit('presence:set', { afk }); } }); }, 30_000);
     let last = -1; const count = setInterval(() => { if (get().phase !== 'ready') return; const c = totalBadge(); if (c !== last) { last = c; n.badge(c); document.title = c ? `(${c}) Voxora` : 'Voxora'; } }, 1000);
     try { set({ order: JSON.parse(localStorage.getItem('voxora.order') ?? '[]') }); } catch { /* default order */ } void boot();
     const stop = (e: DragEvent) => e.preventDefault(); addEventListener('dragover', stop); addEventListener('drop', stop); return () => { off.forEach((f) => f()); removeEventListener('keydown', shortcuts); clearInterval(idle); clearInterval(count); removeEventListener('dragover', stop); removeEventListener('drop', stop); };
   }, []);
-  return <div className="flex h-full flex-col"><TitleBar />{phase === 'boot' || phase === 'loading' ? <Loading text={phase === 'loading' ? 'Connecting' : undefined} /> : phase === 'server' ? <PickServer /> : phase === 'offline' ? <Offline /> : phase === 'auth' ? <Auth /> : <><div className="flex min-h-0 flex-1 flex-col" inert={modals.length > 0}><Workspace /></div><IncomingCall /></>}{phase === 'ready' && <Suspense>{modals.map((m, i) => <Dialog key={`${m.t}${i}`} m={m} />)}</Suspense>}{phase === 'ready' && pop && <ProfilePopover key={pop.userId + pop.x} />}<MenuHost /><Toasts /></div>;
+  return <div className="flex h-full flex-col"><TitleBar />{phase === 'boot' || phase === 'loading' ? <Loading text={phase === 'loading' ? 'Connecting' : undefined} /> : phase === 'server' ? <PickServer /> : phase === 'host' ? <Hosting /> : phase === 'offline' ? <Offline /> : phase === 'auth' ? <Auth /> : <><div className="flex min-h-0 flex-1 flex-col" inert={modals.length > 0}><Workspace /></div><IncomingCall /></>}{phase === 'ready' && <Suspense>{modals.map((m, i) => <Dialog key={`${m.t}${i}`} m={m} />)}</Suspense>}{phase === 'ready' && pop && <ProfilePopover key={pop.userId + pop.x} />}<MenuHost /><Toasts /></div>;
 }

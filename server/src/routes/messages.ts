@@ -189,7 +189,7 @@ r.delete('/dms/:id', async (req, res) => {
 });
 
 /* ---- voice ---- */
-r.post('/voice/:id/join', limit('voice', 40, 60), async (req, res) => { res.json(await voice.join(req.userId, pid(req), parse(z.object({ selfMute: z.boolean().default(false), selfDeaf: z.boolean().default(false), ring: z.boolean().default(true), video: z.boolean().default(false) }), req.body))); });
+r.post('/voice/:id/join', limit('voice', 40, 60), async (req, res) => { res.json(await voice.join(req.userId, pid(req), parse(z.object({ selfMute: z.boolean().default(false), selfDeaf: z.boolean().default(false), ring: z.boolean().default(true), video: z.boolean().default(false) }), req.body), req.hostname)); });
 r.post('/voice/leave', async (req, res) => { await voice.leave(req.userId); res.json({ ok: true }); });
 /** Move someone to another channel, or disconnect them with channelId null. */
 r.post('/voice/move', async (req, res) => {

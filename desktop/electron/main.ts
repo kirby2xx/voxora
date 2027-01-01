@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import type { OverlayState, SystemInfo } from './api';
 import { choose, listSources, wireCapture } from './capture';
 import { processNames, watchGames } from './games';
+import { createHost } from './host';
 import { hotkeysAvailable, startHotkeys } from './hotkeys';
 import { createOverlay } from './overlay';
 import { getSecret, log, logDir, readJson, saveSettings, setSecret, settings, writeJson } from './store';
@@ -134,6 +135,9 @@ function boot() {
     const o = s as OverlayState | null; if (o !== null && (typeof o !== 'object' || !Array.isArray(o.people))) return;
     overlay.update(o && { channel: String(o.channel).slice(0, 60), people: o.people.slice(0, 16).map((p) => ({ id: String(p.id).slice(0, 20), name: String(p.name).slice(0, 40), avatar: typeof p.avatar === 'string' && /^https?:\/\//.test(p.avatar) ? p.avatar.slice(0, 500) : null, speaking: !!p.speaking, muted: !!p.muted, deafened: !!p.deafened })) });
   });
+  const host = createHost((s) => send('host', s));
+  handle('host:status', () => host.status()); handle('host:start', () => host.start()); handle('host:stop', () => host.stop(true)); handle('host:signups', (v) => host.signups(v === true)); on('host:folder', () => void shell.openPath(host.folder()));
+  if (host.status().auto && host.status().available) void host.start();
   const live = new Set<Notification>();
   on('notify', (n) => {
     const v = n as { title?: unknown; body?: unknown; tag?: unknown }; if (!Notification.isSupported()) return;
@@ -142,7 +146,7 @@ function boot() {
   });
   on('badge', (n) => { if (Number.isInteger(n)) badge(n as number); });
   on('voice:status', (s) => { const v = s as typeof voice; voice = { connected: !!v?.connected, muted: !!v?.muted, deafened: !!v?.deafened }; if (tray) buildTray(); win?.webContents.setBackgroundThrottling(!voice.connected); });
-  handle('update:status', () => updater.status()); on('update:check', () => void updater.check()); on('update:download', () => void updater.download()); on('update:install', () => { quitting = true; updater.install(); });
+  handle('update:status', () => updater.status()); on('update:check', () => void updater.check()); on('update:download', () => void updater.download()); on('update:install', () => { quitting = true; void host.stop(false).then(() => updater.install()); });
   handle('system:info', async (): Promise<SystemInfo> => {
     const g = (await app.getGPUInfo('complete').catch(() => null)) as { gpuDevice?: { vendorId: number; deviceString?: string; driverVendor?: string }[]; auxAttributes?: { glRenderer?: string } } | null;
     const vendor: Record<number, string> = { 0x1002: 'AMD', 0x10de: 'NVIDIA', 0x8086: 'Intel' };
@@ -158,7 +162,11 @@ function boot() {
   const names = new Map<string, string>();
   on('download', (u, name) => { const url = new URL(str(u, 2000)); if (!/^https?:$/.test(url.protocol)) return; names.set(url.href, path.basename(str(name, 200)).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')); win?.webContents.downloadURL(url.href); });
   ses.on('will-download', (_e, item) => { const n = names.get(item.getURLChain()[0] ?? item.getURL()); item.setSaveDialogOptions({ defaultPath: path.join(app.getPath('downloads'), n ?? item.getFilename()) }); });
-  app.on('before-quit', () => { quitting = true; keys.stop(); }); app.on('activate', show); applyStartup(); log(`started ${app.getVersion()}`);
+  app.on('before-quit', (e) => {
+    quitting = true; keys.stop();
+    // Close the database properly before leaving. Give up after a while, because PostgreSQL recovers by itself from being cut off.
+    if (host.active()) { e.preventDefault(); win?.hide(); void Promise.race([host.stop(false), new Promise((r) => setTimeout(r, 15_000))]).finally(() => { setTimeout(() => app.exit(0), 3000); if (!host.active()) app.quit(); else app.exit(0); }); }
+  }); app.on('activate', show); applyStartup(); log(`started ${app.getVersion()}`);
 }
 app.on('web-contents-created', (_e, c) => c.on('will-attach-webview', (e) => e.preventDefault()));
 process.on('uncaughtException', (e) => { log(`main error: ${e.stack ?? e.message}`); });

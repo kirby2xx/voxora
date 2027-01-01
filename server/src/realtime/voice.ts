@@ -32,7 +32,7 @@ const grants = (ctx: ChannelCtx, v: Pick<VoiceState, 'serverMute' | 'serverDeaf'
   return { canPublish: s.length > 0, canPublishSources: s, canSubscribe: !v.serverDeaf, canPublishData: false };
 };
 
-export async function join(userId: string, channelId: string, o: { selfMute: boolean; selfDeaf: boolean; ring: boolean; video: boolean }) {
+export async function join(userId: string, channelId: string, o: { selfMute: boolean; selfDeaf: boolean; ring: boolean; video: boolean }, reachedAt = '') {
   if (!config.voice) throw new ApiError(503, 'Voice isn’t set up on this server yet. The host needs to configure LiveKit.', 'voice_disabled');
   const ctx = await channel(channelId, userId, 'CONNECT');
   if (ctx.type === 'text' || ctx.type === 'category') throw new ApiError(400, 'That isn’t a voice channel.');
@@ -50,7 +50,7 @@ export async function join(userId: string, channelId: string, o: { selfMute: boo
   const token = await t.toJwt();
   await save(state);
   if (!ctx.serverId) await joinCall(ctx, userId, o.ring && !here.length, o.video);
-  return { url: config.voice.url, token, state, bitrate: ctx.bitrate, canSpeak: has(ctx.perms, P.SPEAK), canVideo: has(ctx.perms, P.VIDEO), canStream: has(ctx.perms, P.STREAM) };
+  return { url: config.voice.url.startsWith('auto:') ? `ws://${reachedAt}:${config.voice.url.slice(5)}` : config.voice.url, token, state, bitrate: ctx.bitrate, canSpeak: has(ctx.perms, P.SPEAK), canVideo: has(ctx.perms, P.VIDEO), canStream: has(ctx.perms, P.STREAM) };
 }
 export async function update(userId: string, p: Pick<VoiceState, 'selfMute' | 'selfDeaf' | 'video' | 'streaming'>) {
   const v = await voiceOf(userId);

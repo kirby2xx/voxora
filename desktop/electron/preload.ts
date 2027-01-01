@@ -15,6 +15,7 @@ const api: VoxoraBridge = {
   overlay: { update: (s) => send('overlay', s) },
   notify: (n) => send('notify', n), onNotifyClick: on('notify:click'), badge: (n) => send('badge', n), voiceStatus: (s) => send('voice:status', s), onTray: on('tray'), onLink: on('link'),
   updates: { status: () => call('update:status'), check: () => send('update:check'), download: () => send('update:download'), install: () => send('update:install'), onStatus: on('update') },
+  host: { status: () => call('host:status'), start: () => call('host:start'), stop: () => call('host:stop'), signups: (v) => call('host:signups', v), folder: () => send('host:folder'), onStatus: on('host') },
   system: { info: () => call('system:info'), stats: () => call('system:stats'), idleSeconds: () => call('system:idle'), openExternal: (u) => call('system:open', u), cacheSize: () => call('cache:size'), clearCache: () => call('cache:clear'), openLogs: () => send('logs'), saveText: (n, t) => call('save:text', n, t), download: (u, n) => send('download', u, n) },
 };
 contextBridge.exposeInMainWorld('voxora', api);

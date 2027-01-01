@@ -21,6 +21,9 @@ export interface OverlayState { channel: string; people: OverlayPerson[] }
 export interface NotifyInput { title: string; body: string; tag: string }
 export interface ProcessStats { cpu: number; memoryMb: number; processes: number }
 
+export interface HostAddress { url: string; kind: 'tailscale' | 'home' }
+export interface HostStatus { available: boolean; state: 'off' | 'starting' | 'running' | 'stopping' | 'error'; message: string; addresses: HostAddress[]; auto: boolean; signups: boolean }
+
 export interface VoxoraBridge {
   platform: string;
   window: { minimize(): void; maximize(): void; close(): void; fullscreen(on: boolean): void; onState(cb: (s: { maximized: boolean; focused: boolean; fullscreen: boolean }) => void): () => void };
@@ -37,5 +40,6 @@ export interface VoxoraBridge {
   onTray(cb: (a: 'mute' | 'deafen' | 'disconnect' | 'settings') => void): () => void;
   onLink(cb: (invite: string) => void): () => void;
   updates: { status(): Promise<UpdateStatus>; check(): void; download(): void; install(): void; onStatus(cb: (s: UpdateStatus) => void): () => void };
+  host: { status(): Promise<HostStatus>; start(): Promise<HostStatus>; stop(): Promise<HostStatus>; signups(on: boolean): Promise<HostStatus>; folder(): void; onStatus(cb: (s: HostStatus) => void): () => void };
   system: { info(): Promise<SystemInfo>; stats(): Promise<ProcessStats>; idleSeconds(): Promise<number>; openExternal(url: string): Promise<boolean>; cacheSize(): Promise<number>; clearCache(): Promise<void>; openLogs(): void; saveText(name: string, text: string): Promise<boolean>; download(url: string, name: string): void };
 }

@@ -2,13 +2,25 @@
 
 Everyone connects to one server. Pick where it runs.
 
-| Option | Good for | HTTPS |
+| Option | Good for | Setup |
 | --- | --- | --- |
-| **VPS with a domain** | Always on, friends join from anywhere | Automatic |
-| **Your PC over a private VPN** such as Tailscale | Trying it with a friend for free | Not needed inside the VPN |
-| **Your PC on your home network** | Everyone in one house or a LAN party | No |
+| **Host on this PC**, built into the app | A few friends | One click |
+| **A VPS with a domain** | Always on, friends join from anywhere, automatic HTTPS | This guide |
+| **Docker on your own PC** | People who prefer managing it themselves | This guide |
 
 Don't open a server without HTTPS to the internet. Passwords and messages could be read on the way.
+
+## Host on this PC
+
+Choose **Host on this PC** on the sign-in screen. Voxora starts its own database, voice service and server, and starts them again each time it opens. Manage it under Settings > Host on this PC.
+
+- **Friends at home** can use your invite links straight away.
+- **Friends elsewhere** need [Tailscale](https://tailscale.com/download). Install it on your PC, [share the PC](https://tailscale.com/kb/1084/sharing) with them, and have them install it too. It also encrypts the connection. Invite links use your Tailscale address once it's on, so create a new link after installing it.
+- **Windows Firewall** asks the first time. Allow it, or friends can't connect.
+- **Back up** by quitting Voxora from the tray and copying the folder that Settings > Host on this PC > Open folder shows. Its secrets are encrypted for your Windows account, so a copy only opens on the same Windows account.
+- Don't forward ports 4000, 7880, 7881 or 7882 on your router. Traffic wouldn't be encrypted.
+
+Email codes and GIF search aren't available this way. Use Docker for those.
 
 ## On a VPS with a domain
 
@@ -36,7 +48,7 @@ You need a Linux VPS with at least 2 GB of memory, and a domain or subdomain.
 
 Check it's healthy at `https://chat.example.com/health/ready`.
 
-## On your own Windows PC
+## Docker on your own Windows PC
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
 2. For friends outside your home, install [Tailscale](https://tailscale.com/) on both PCs and share your PC with them. Your Tailscale address starts with `100.`.
@@ -64,7 +76,7 @@ People never type an address. The app reads it from [`server.json`](../server.js
 
 Every copy of the app picks it up the next time it opens, within a few minutes of the change. Until it's set, the app shows the sign-in screen and says Voxora isn't online yet. If you move the server later, change it here.
 
-This file is public, so the address is too. Set `REGISTRATION=code` if only people you invite should be able to sign up. To use some other server in just one copy of the app, choose **Use your own server** under sign-in.
+This file is public, so the address is too. Set `REGISTRATION=code` if only people you invite should be able to sign up. To use some other server in just one copy of the app, choose **Join a friend** under sign-in.
 
 ## Settings
 

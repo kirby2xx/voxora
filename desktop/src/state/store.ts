@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import {
   basePermissions, channelPermissions, DM_PERMISSIONS, has, P, type CallInfo, type Channel, type Member, type Message, type NotifySetting, type PermissionName, type Presence, type PublicUser, type ReadState, type ReadyPayload, type Relation, type SelfUser, type Server, type ServerInfo, type VoiceState,
 } from '@voxora/shared';
-import type { RunningGame, UpdateStatus } from '../../electron/api';
+import type { HostStatus, RunningGame, UpdateStatus } from '../../electron/api';
 
 export interface History { items: Message[]; top: boolean; bottom: boolean; loading: boolean; loaded: boolean }
 export type Pending = Message & { failed?: string; sending?: boolean };
@@ -15,17 +15,17 @@ export interface Toast { id: number; text: string; kind: 'info' | 'bad' | 'ok' }
 export interface Popover { userId: string; serverId: string | null; x: number; y: number }
 
 export interface State {
-  phase: 'boot' | 'server' | 'auth' | 'loading' | 'ready' | 'offline'; connected: boolean; bootError: string; info: ServerInfo | null;
+  phase: 'boot' | 'server' | 'host' | 'auth' | 'loading' | 'ready' | 'offline'; connected: boolean; bootError: string; info: ServerInfo | null;
   me: SelfUser; users: Record<string, PublicUser>; relations: Record<string, Relation>; servers: Record<string, Server>; order: string[]; members: Record<string, Record<string, Member>>; channels: Record<string, Channel>; dms: string[];
   presence: Record<string, Presence>; voice: Record<string, VoiceState>; calls: Record<string, CallInfo>; reads: Record<string, ReadState>; notify: Record<string, NotifySetting>; history: Record<string, History>; pending: Record<string, Pending[]>; typing: Record<string, Record<string, number>>;
   serverId: string | null; channelId: string | null; lastChannel: Record<string, string>; homeTab: 'friends' | 'discover'; panel: 'none' | 'pins' | 'search'; reply: Message | null; editing: string | null; jump: string | null; stage: boolean;
-  modals: Modal[]; toasts: Toast[]; popover: Popover | null; focused: boolean; game: RunningGame | null; update: UpdateStatus;
+  modals: Modal[]; toasts: Toast[]; popover: Popover | null; focused: boolean; game: RunningGame | null; update: UpdateStatus; host: HostStatus | null; link: string; newcomer: boolean; invite: string;
 }
 const blank = {
   me: null as unknown as SelfUser, users: {}, relations: {}, servers: {}, order: [], members: {}, channels: {}, dms: [], presence: {}, voice: {}, calls: {}, reads: {}, notify: {}, history: {}, pending: {}, typing: {},
   serverId: null, channelId: null, lastChannel: {}, homeTab: 'friends' as const, panel: 'none' as const, reply: null, editing: null, jump: null, stage: false, modals: [], popover: null,
 };
-export const useStore = create<State>()(() => ({ phase: 'boot', connected: false, bootError: '', info: null, toasts: [], focused: true, game: null, update: { state: 'idle' }, ...blank }));
+export const useStore = create<State>()(() => ({ phase: 'boot', connected: false, bootError: '', info: null, toasts: [], focused: true, game: null, update: { state: 'idle' }, host: null, link: '', newcomer: false, invite: '', ...blank }));
 export const get = useStore.getState, set = useStore.setState;
 export const clearData = () => set({ ...blank });
 

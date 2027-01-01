@@ -6,9 +6,18 @@ A voice, video and text app for gamers and private groups, running on a server y
 
 ## Get started
 
-1. **Host a server.** One person in the group does this once. Follow [docs/HOSTING.md](docs/HOSTING.md). It takes Docker and about ten minutes. Then put its address in [`server.json`](server.json), once, so every copy of the app finds it.
-2. **Install the app.** Run `Voxora-Setup.exe`, or use `Voxora-Portable.exe` without installing.
-3. **Sign up.** The app opens straight to sign-in. Create an account and send your friends an invite link.
+**To host for your friends**
+
+1. Install `Voxora-Setup.exe` from the [latest release](https://github.com/kirby2xx/voxora/releases/latest).
+2. Choose **Host on this PC** and create your account.
+3. For friends outside your home, install [Tailscale](https://tailscale.com/download) (free) and [share your PC](https://tailscale.com/kb/1084/sharing) with them.
+4. Create a server, choose **Invite people** and send them the link.
+
+**To join a friend**
+
+Install Voxora, and Tailscale if your friend uses it. Choose **Join a friend** and paste their link.
+
+Hosting on your PC works while Voxora is open or in the tray. For a server that's always on, see [docs/HOSTING.md](docs/HOSTING.md).
 
 The first account created on a server becomes its admin.
 

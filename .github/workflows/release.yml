@@ -14,6 +14,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test -w desktop
       - run: npm run build -w desktop
+      - run: npm run host:files -w desktop -- win32
       - run: npx electron-builder --win --x64 --publish always
         working-directory: desktop
         env:

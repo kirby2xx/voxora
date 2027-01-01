@@ -5,7 +5,7 @@ permissions: { contents: read }
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +23,13 @@ jobs:
           if (-not (Test-Path "$dir\Voxora.exe")) { throw 'not installed' }
           if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Voxora.lnk")) { throw 'no desktop shortcut' }
           if (-not (Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu" -Recurse -Filter Voxora.lnk)) { throw 'no Start menu shortcut' }
-          cd desktop; node scripts/windows-check.mjs "$dir\Voxora.exe"; if ($LASTEXITCODE) { exit 1 }; cd ..
+          cd desktop; node scripts/windows-check.mjs "$dir\Voxora.exe"; if ($LASTEXITCODE) { exit 1 }
+          Get-Process Voxora -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
+          node scripts/host-check.mjs "$dir\Voxora.exe"; if ($LASTEXITCODE) { exit 1 }; cd ..
           Get-Process Voxora -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           Start-Process "$dir\Uninstall Voxora.exe" -ArgumentList '/S' -Wait; Start-Sleep 12
           if (Test-Path "$dir\Voxora.exe") { throw 'not uninstalled' }
           Write-Host 'Installed, started and uninstalled'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: desktop/e2e-shots, if-no-files-found: ignore }
