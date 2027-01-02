@@ -44,6 +44,10 @@ export const DM_PERMISSIONS =
 /** What a timed-out member keeps. */
 export const TIMEOUT_MASK = P.VIEW_CHANNEL | P.READ_HISTORY;
 
+/** Power over the server or other people. A role holding any of these can't be handed out automatically or taken by members themselves. */
+export const STAFF_PERMISSIONS = P.MENTION_EVERYONE | P.MANAGE_MESSAGES | P.MUTE_MEMBERS | P.DEAFEN_MEMBERS | P.MOVE_MEMBERS | P.MANAGE_NICKNAMES | P.KICK_MEMBERS | P.BAN_MEMBERS | P.TIMEOUT_MEMBERS |
+  P.MANAGE_CHANNELS | P.MANAGE_ROLES | P.MANAGE_EXPRESSIONS | P.VIEW_AUDIT_LOG | P.MANAGE_SERVER | P.ADMINISTRATOR;
+
 /** Flags that make sense as channel overrides. */
 export const CHANNEL_PERMISSIONS: PermissionName[] = [
   'VIEW_CHANNEL', 'SEND_MESSAGES', 'ATTACH_FILES', 'EMBED_LINKS', 'ADD_REACTIONS', 'MENTION_EVERYONE', 'MANAGE_MESSAGES', 'READ_HISTORY',

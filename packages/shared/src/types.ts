@@ -30,6 +30,8 @@ export interface Relation { user: PublicUser; type: RelationType; since: string 
 export interface Role {
   id: string; serverId: string; name: string; color: string | null; permissions: string;
   position: number; hoist: boolean; mentionable: boolean; isDefault: boolean;
+  /* Missing when the server is older than 1.4. */
+  color2?: string | null; iconUrl?: string | null; emoji?: string | null; autoAssign?: boolean; selfAssign?: boolean;
 }
 export interface Member {
   userId: string; serverId: string; nick: string | null; avatarUrl: string | null; bannerUrl: string | null; bio: string | null;

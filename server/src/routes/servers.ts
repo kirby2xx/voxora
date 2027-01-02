@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ALL_PERMISSIONS, CHANNEL_PERMISSIONS, DEFAULT_PERMISSIONS, has, LIMITS, P, type PermissionName } from '@voxora/shared';
+import { ALL_PERMISSIONS, CHANNEL_PERMISSIONS, DEFAULT_PERMISSIONS, has, LIMITS, P, STAFF_PERMISSIONS, type PermissionName } from '@voxora/shared';
 import { db } from '../db.js';
 import { checkPassword } from '../lib/crypto.js';
 import { ApiError, bad, denied, missing, parse } from '../lib/errors.js';
@@ -10,7 +10,7 @@ import { removeUrl } from '../lib/storage.js';
 import { emitMember, evict, io, refreshMember, refreshServer, room } from '../realtime/hub.js';
 import { presencesOf } from '../realtime/presence.js';
 import * as voice from '../realtime/voice.js';
-import { bust, channel, guild, member, need, permsIn, type MemberCtx } from '../services/access.js';
+import { bust, channel, guild, member, need, permsIn, type Guild, type MemberCtx } from '../services/access.js';
 import { audit } from '../services/audit.js';
 import { fetchTemplate } from '../services/discordTemplate.js';
 import { post } from '../services/messages.js';
@@ -91,7 +91,7 @@ r.post('/servers/:id/delete', async (req, res) => {
   evict(sid, 'all', g.channels.map((c) => c.id)); bust(sid);
   for (const f of files) removeUrl(`/files/${f.key}`);
   await db.attachment.deleteMany({ where: { id: { in: files.map((f) => f.id) } } });
-  for (const u of [g.iconUrl, g.bannerUrl, ...g.emojis.map((e) => e.url), ...g.sounds.map((s) => s.url)]) removeUrl(u);
+  for (const u of [g.iconUrl, g.bannerUrl, ...g.emojis.map((e) => e.url), ...g.sounds.map((s) => s.url), ...g.roles.map((x) => x.iconUrl)]) removeUrl(u);
   res.json({ ok: true });
 });
 r.post('/servers/:id/transfer', async (req, res) => {
@@ -111,6 +111,7 @@ async function joinServer(sid: string, userId: string) {
   if ((await db.member.count({ where: { userId } })) >= LIMITS.serversPerUser) throw bad('You’ve reached the limit of 100 servers.');
   const made = await db.member.createMany({ data: { serverId: sid, userId }, skipDuplicates: true });
   if (!made.count) return false;
+  const given = g.roles.filter((x) => x.autoAssign && !x.isDefault && open(x)); if (given.length) await db.memberRole.createMany({ data: given.map((x) => ({ serverId: sid, userId, roleId: x.id })), skipDuplicates: true });
   await refreshMember(sid, userId); await emitMember(sid, userId);
   const [p] = await presencesOf([userId]); if (p) io.to(room.server(sid)).emit('presence', p);
   const mates = (await db.member.findMany({ where: { serverId: sid }, select: { userId: true } })).map((m) => m.userId);
@@ -245,7 +246,12 @@ r.put('/channels/:id/overwrites', async (req, res) => {
 });
 
 /* ---- roles ---- */
-const roleBody = z.object({ name: z.string().trim().min(1).max(40), color, permissions: perms, hoist: z.boolean(), mentionable: z.boolean() }).partial().strict();
+const roleBody = z.object({ name: z.string().trim().min(1).max(40), color, color2: color, iconUrl: fileUrl('emoji').nullable(), emoji: z.string().trim().min(1).max(16).nullable(), permissions: perms, hoist: z.boolean(), mentionable: z.boolean(), autoAssign: z.boolean(), selfAssign: z.boolean() }).partial().strict();
+/** Checked on every change, so a role can't be opened to everyone first and given power afterwards. */
+const safeToOpen = (x: { permissions: bigint; autoAssign?: boolean; selfAssign?: boolean }) => { if ((x.autoAssign || x.selfAssign) && x.permissions & STAFF_PERMISSIONS) throw bad('This role has moderator permissions, so it can’t be given on joining or picked by members. Turn those permissions off first.'); };
+const open = (x: { permissions: bigint }) => !(x.permissions & STAFF_PERMISSIONS);
+/** An icon may be shared with a duplicated role or a server emoji. */
+const dropIcon = (g: Guild, rid: string, url: string | null) => { if (url && !g.roles.some((x) => x.id !== rid && x.iconUrl === url) && !g.emojis.some((e) => e.url === url)) removeUrl(url); };
 const roleFor = async (sid: string, rid: string, c: MemberCtx) => {
   const role = c.guild.roles.find((x) => x.id === rid); if (!role) throw missing('That role');
   if (!role.isDefault && role.position >= c.top) throw denied('That role is the same as or above your highest one.');
@@ -255,16 +261,17 @@ const grantable = (c: MemberCtx, next: bigint, prev = 0n) => { if (!has(c.base, 
 r.post('/servers/:id/roles', async (req, res) => {
   const sid = pid(req); const c = await need(sid, req.userId, 'MANAGE_ROLES'), b = parse(roleBody, req.body);
   if (c.guild.roles.length >= LIMITS.rolesPerServer) throw bad('This server has reached 100 roles.');
-  grantable(c, b.permissions ?? 0n);
+  grantable(c, b.permissions ?? 0n); safeToOpen({ permissions: 0n, ...b });
   await db.role.updateMany({ where: { serverId: sid, isDefault: false }, data: { position: { increment: 1 } } });
-  const x = await db.role.create({ data: { id: newId(), serverId: sid, name: b.name ?? 'new role', color: b.color, permissions: b.permissions ?? 0n, hoist: b.hoist, mentionable: b.mentionable, position: 1 } });
+  const x = await db.role.create({ data: { permissions: 0n, ...b, id: newId(), serverId: sid, name: b.name ?? 'new role', position: 1 } });
   await audit(sid, req.userId, 'role.create', { id: x.id, name: x.name }); refreshServer(sid); res.status(201).json(roleOut(x));
 });
 r.patch('/servers/:id/roles/:rid', async (req, res) => {
   const sid = pid(req); const c = await need(sid, req.userId, 'MANAGE_ROLES'), role = await roleFor(sid, pid(req, 'rid'), c), b = parse(roleBody, req.body);
   if (b.permissions !== undefined) grantable(c, b.permissions, role.permissions);
-  if (role.isDefault) { delete b.name; delete b.hoist; delete b.color; }
-  await db.role.update({ where: { id: role.id }, data: b });
+  if (role.isDefault) for (const k of Object.keys(b) as (keyof typeof b)[]) if (k !== 'permissions' && k !== 'mentionable') delete b[k];
+  safeToOpen({ ...role, ...b });
+  await db.role.update({ where: { id: role.id }, data: b }); if (b.iconUrl !== undefined && b.iconUrl !== role.iconUrl) dropIcon(c.guild, role.id, role.iconUrl);
   await audit(sid, req.userId, 'role.update', { id: role.id, name: role.name, changes: { ...b, permissions: b.permissions?.toString() } });
   refreshServer(sid); await voice.recheckServer(sid); res.json({ ok: true });
 });
@@ -272,7 +279,7 @@ r.delete('/servers/:id/roles/:rid', async (req, res) => {
   const sid = pid(req); const c = await need(sid, req.userId, 'MANAGE_ROLES'), role = await roleFor(sid, pid(req, 'rid'), c);
   if (role.isDefault) throw bad('The everyone role can’t be deleted.');
   await db.$transaction([db.role.delete({ where: { id: role.id } }), db.overwrite.deleteMany({ where: { targetType: 'role', targetId: role.id } })]);
-  await audit(sid, req.userId, 'role.delete', { id: role.id, name: role.name }); refreshServer(sid); await voice.recheckServer(sid); res.json({ ok: true });
+  dropIcon(c.guild, role.id, role.iconUrl); await audit(sid, req.userId, 'role.delete', { id: role.id, name: role.name }); refreshServer(sid); await voice.recheckServer(sid); res.json({ ok: true });
 });
 r.put('/servers/:id/roles/order', async (req, res) => {
   const sid = pid(req); const c = await need(sid, req.userId, 'MANAGE_ROLES');
@@ -282,6 +289,25 @@ r.put('/servers/:id/roles/order', async (req, res) => {
   for (const [i, x] of ids.entries()) { const was = cur.find((y) => y.id === x)!.position; if (was !== i + 1 && (was >= c.top || i + 1 >= c.top)) throw denied('You can only reorder roles below your highest one.'); }
   await db.$transaction(ids.map((x, i) => db.role.update({ where: { id: x }, data: { position: i + 1 } })));
   await audit(sid, req.userId, 'role.reorder'); refreshServer(sid); res.json({ ok: true });
+});
+
+/** Gives or takes one role for many people at once. */
+r.put('/servers/:id/roles/:rid/members', async (req, res) => {
+  const sid = pid(req); const c = await need(sid, req.userId, 'MANAGE_ROLES'), role = await roleFor(sid, pid(req, 'rid'), c), list = z.array(id).max(200).default([]), b = parse(z.object({ add: list, remove: list }), req.body);
+  if (role.isDefault) throw bad('Everyone already has this role.');
+  const who = await db.member.findMany({ where: { serverId: sid, userId: { in: [...b.add, ...b.remove] } }, select: { userId: true, user: { select: { username: true } }, roles: { where: { roleId: role.id }, select: { roleId: true } } } });
+  const add = who.filter((m) => b.add.includes(m.userId) && !m.roles.length), gone = who.filter((m) => b.remove.includes(m.userId) && !b.add.includes(m.userId) && m.roles.length);
+  await db.$transaction([db.memberRole.createMany({ data: add.map((m) => ({ serverId: sid, userId: m.userId, roleId: role.id })), skipDuplicates: true }), db.memberRole.deleteMany({ where: { serverId: sid, roleId: role.id, userId: { in: gone.map((m) => m.userId) } } })]);
+  for (const m of [...add, ...gone]) { await audit(sid, req.userId, 'member.roles', { id: m.userId, name: m.user.username, changes: add.includes(m) ? { added: [role.name], removed: [] } : { added: [], removed: [role.name] } }); await refreshMember(sid, m.userId); await emitMember(sid, m.userId); await voice.recheck(m.userId); }
+  res.json({ added: add.length, removed: gone.length });
+});
+/** Members choosing from the roles the server offers. Anything not on offer is left exactly as it was. */
+r.put('/servers/:id/members/me/roles', limit('self-roles', 30, 60), async (req, res) => {
+  const sid = pid(req), me = req.userId, c = await member(sid, me), want = new Set(parse(z.object({ roleIds: z.array(id).max(LIMITS.rolesPerServer) }), req.body).roleIds), offered = c.guild.roles.filter((x) => x.selfAssign && !x.isDefault && open(x));
+  if ([...want].some((x) => !offered.some((o) => o.id === x))) throw denied('You can’t pick that role.');
+  const add = offered.filter((x) => want.has(x.id) && !c.roleIds.includes(x.id)), gone = offered.filter((x) => !want.has(x.id) && c.roleIds.includes(x.id));
+  await db.$transaction([db.memberRole.createMany({ data: add.map((x) => ({ serverId: sid, userId: me, roleId: x.id })), skipDuplicates: true }), db.memberRole.deleteMany({ where: { serverId: sid, userId: me, roleId: { in: gone.map((x) => x.id) } } })]);
+  if (add.length || gone.length) { await refreshMember(sid, me); await emitMember(sid, me); await voice.recheck(me); } res.json({ ok: true });
 });
 
 /* ---- members ---- */

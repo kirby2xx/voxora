@@ -22,6 +22,7 @@ export const selfUser = (u: DbUser): SelfUser => ({
 type DbRole = Prisma.RoleGetPayload<object>;
 export const roleOut = (r: DbRole): Role => ({
   id: r.id, serverId: r.serverId, name: r.name, color: r.color, permissions: r.permissions.toString(), position: r.position, hoist: r.hoist, mentionable: r.mentionable, isDefault: r.isDefault,
+  color2: r.color2, iconUrl: r.iconUrl, emoji: r.emoji, autoAssign: r.autoAssign, selfAssign: r.selfAssign,
 });
 
 export const memberInclude = { user: { select: userSelect }, roles: { select: { roleId: true } } } satisfies Prisma.MemberInclude;

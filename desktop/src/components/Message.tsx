@@ -8,15 +8,16 @@ import { bytes, full, time, when } from '../lib/format';
 import { isSaved, save, unsave } from '../lib/later';
 import { Link, Markdown, plain } from '../lib/markdown';
 import { join } from '../lib/voice';
-import { readable, usePrefs } from '../state/prefs';
+import { usePrefs } from '../state/prefs';
 import { attempt, can, get, nameOf, open, set, topRole, useStore, type Pending } from '../state/store';
 import { EmojiPicker } from './Emoji';
+import { RoleIcon, roleInk } from './roles';
 import { Avatar, Button, cx, Icon, menu } from './ui';
 
 export const showUser = (e: MouseEvent, userId: string, serverId: string | null) => { const b = e.currentTarget.getBoundingClientRect(); set({ popover: { userId, serverId, x: b.right + 10, y: b.top } }); };
 export function Name({ id, serverId, className }: { id: string; serverId: string | null; className?: string }) {
-  const name = useStore((s) => nameOf(s, id, serverId)), color = useStore((s) => { const m = serverId ? s.members[serverId]?.[id] : undefined; return m ? topRole(s.servers[serverId!], m.roleIds, (r) => !!r.color)?.color : null; }), bg = usePrefs((p) => p.theme);
-  return <span className={cx('truncate', className)} style={color ? { color: readable(color, getComputedStyle(document.documentElement).getPropertyValue('--panel').trim() || '#0c0c0e') } : undefined} data-theme={bg}>{name}</span>;
+  const name = useStore((s) => nameOf(s, id, serverId)), held = useStore((s) => (serverId ? s.members[serverId]?.[id]?.roleIds : undefined)), sv = useStore((s) => (serverId ? s.servers[serverId] : undefined)), tint = held && topRole(sv, held, (r) => !!r.color), badge = held && topRole(sv, held, (r) => !!(r.iconUrl || r.emoji)), bg = usePrefs((p) => p.theme);
+  return <><span className={cx('truncate', className)} style={roleInk(tint)} data-theme={bg}>{name}</span>{badge && <>{' '}<RoleIcon r={badge} size={15} /></>}</>;
 }
 export function Float({ at, children, onClose }: { at: { x: number; y: number }; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);

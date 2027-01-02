@@ -9,7 +9,7 @@ export interface History { items: Message[]; top: boolean; bottom: boolean; load
 export type Pending = Message & { failed?: string; sending?: boolean };
 export type Modal =
   | { t: 'createServer' } | { t: 'join'; code?: string } | { t: 'invite'; serverId: string } | { t: 'createChannel'; serverId: string; parentId: string | null; type: 'text' | 'voice' | 'category' } | { t: 'channel'; channelId: string } | { t: 'server'; serverId: string; tab?: string }
-  | { t: 'settings'; tab?: string } | { t: 'screen' } | { t: 'group'; channelId?: string } | { t: 'report'; messageId?: string; userId?: string; serverId?: string; name: string } | { t: 'image'; url: string; name: string } | { t: 'switcher' } | { t: 'serverProfile'; serverId: string } | { t: 'gameInvite' } | { t: 'later'; tab?: 'saved' | 'scheduled' } | { t: 'remind'; message: Message } | { t: 'schedule'; channelId: string; content: string; files: number; extra?: { replyToId?: string; attachmentIds: string[]; spoilers: string[] }; edit?: Scheduled; done?: () => void } | { t: 'verify' }
+  | { t: 'settings'; tab?: string } | { t: 'screen' } | { t: 'group'; channelId?: string } | { t: 'report'; messageId?: string; userId?: string; serverId?: string; name: string } | { t: 'image'; url: string; name: string } | { t: 'switcher' } | { t: 'serverProfile'; serverId: string } | { t: 'gameInvite' } | { t: 'pickRoles'; serverId: string } | { t: 'later'; tab?: 'saved' | 'scheduled' } | { t: 'remind'; message: Message } | { t: 'schedule'; channelId: string; content: string; files: number; extra?: { replyToId?: string; attachmentIds: string[]; spoilers: string[] }; edit?: Scheduled; done?: () => void } | { t: 'verify' }
   | { t: 'confirm'; title: string; body: string; yes: string; danger?: boolean; input?: { label: string; placeholder?: string }; run: (v: string) => Promise<unknown> | unknown };
 export interface Toast { id: number; text: string; kind: 'info' | 'bad' | 'ok' }
 export interface Popover { userId: string; serverId: string | null; x: number; y: number }
@@ -22,25 +22,28 @@ export interface State {
   modals: Modal[]; toasts: Toast[]; popover: Popover | null; focused: boolean; game: RunningGame | null; update: UpdateStatus; host: HostStatus | null; link: string; newcomer: boolean; invite: string;
   /** Null while loading, or when the server is too old to have it. */
   later: Later | null;
+  /** Looking at a server the way someone with these roles would. Only changes what this app shows. */
+  viewAs: { serverId: string; roleIds: string[] } | null;
 }
 const blank = {
   me: null as unknown as SelfUser, users: {}, relations: {}, servers: {}, order: [], members: {}, channels: {}, dms: [], presence: {}, voice: {}, calls: {}, reads: {}, notify: {}, history: {}, pending: {}, typing: {},
-  serverId: null, channelId: null, lastChannel: {}, homeTab: 'friends' as const, panel: 'none' as const, reply: null, editing: null, jump: null, stage: false, modals: [], popover: null, later: null,
+  serverId: null, channelId: null, lastChannel: {}, homeTab: 'friends' as const, panel: 'none' as const, reply: null, editing: null, jump: null, stage: false, modals: [], popover: null, later: null, viewAs: null,
 };
 export const useStore = create<State>()(() => ({ phase: 'boot', connected: false, bootError: '', info: null, toasts: [], focused: true, game: null, update: { state: 'idle' }, host: null, link: '', newcomer: false, invite: '', ...blank }));
 export const get = useStore.getState, set = useStore.setState;
 export const clearData = () => set({ ...blank });
 
 /** The parts lists and badges depend on. Leaves out messages and typing, so chatter doesn't redraw the sidebars. */
-export const useLook = () => useStore(useShallow((s) => ({ me: s.me, users: s.users, servers: s.servers, channels: s.channels, members: s.members, voice: s.voice, reads: s.reads, notify: s.notify, relations: s.relations, dms: s.dms, calls: s.calls, presence: s.presence, channelId: s.channelId, homeTab: s.homeTab }))) as State;
+export const useLook = () => useStore(useShallow((s) => ({ me: s.me, users: s.users, servers: s.servers, channels: s.channels, members: s.members, voice: s.voice, reads: s.reads, notify: s.notify, relations: s.relations, dms: s.dms, calls: s.calls, presence: s.presence, channelId: s.channelId, homeTab: s.homeTab, viewAs: s.viewAs }))) as State;
 
 /* ---- lookups ---- */
 export const isFriend = (id: string) => get().relations[id]?.type === 'friend';
 export function permsFor(s: State, channelId: string): bigint {
   const c = s.channels[channelId]; if (!c) return 0n; if (!c.serverId) return DM_PERMISSIONS; const sv = s.servers[c.serverId]; if (!sv) return 0n;
+  const as = s.viewAs?.serverId === sv.id ? s.viewAs : null; if (as) return channelPermissions({ base: serverPerms(sv, s.me.id), userId: '', memberRoleIds: as.roleIds, defaultRoleId: sv.roles.find((r) => r.isDefault)?.id ?? '', overwrites: c.overwrites });
   return channelPermissions({ base: serverPerms(sv, s.me.id), userId: s.me.id, memberRoleIds: sv.me.roleIds, defaultRoleId: sv.roles.find((r) => r.isDefault)?.id ?? '', overwrites: c.overwrites, timedOut: !!sv.me.timeoutUntil && Date.parse(sv.me.timeoutUntil) > Date.now() });
 }
-export const serverPerms = (sv: Server, me: string) => basePermissions({ isOwner: sv.ownerId === me, roles: sv.roles, memberRoleIds: sv.me.roleIds });
+export const serverPerms = (sv: Server, me: string) => { const as = get().viewAs; return as?.serverId === sv.id ? basePermissions({ isOwner: false, roles: sv.roles, memberRoleIds: as.roleIds }) : basePermissions({ isOwner: sv.ownerId === me, roles: sv.roles, memberRoleIds: sv.me.roleIds }); };
 export const can = (s: State, channelId: string, p: PermissionName) => has(permsFor(s, channelId), P[p]);
 export const canServer = (s: State, serverId: string, p: PermissionName) => { const sv = s.servers[serverId]; return !!sv && has(serverPerms(sv, s.me.id), P[p]); };
 export const nameOf = (s: State, userId: string, serverId?: string | null) => (serverId ? s.members[serverId]?.[userId]?.nick : null) ?? s.users[userId]?.displayName ?? 'Unknown';

@@ -164,6 +164,14 @@ model Role {
   serverId    String
   name        String
   color       String?
+  /// Second colour of a gradient.
+  color2      String?
+  iconUrl     String?
+  emoji       String?
+  /// Given to everyone who joins.
+  autoAssign  Boolean @default(false)
+  /// Members may take or drop it themselves.
+  selfAssign  Boolean @default(false)
   permissions BigInt  @default(0)
   position    Int     @default(0)
   hoist       Boolean @default(false)

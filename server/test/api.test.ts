@@ -162,6 +162,21 @@ test('permissions are enforced on the server', async () => {
   const log = await ana.get(`/api/servers/${sid}/audit`); assert.ok(log.some((a: Any) => a.action === 'member.kick' && a.actor.username === 'ben' && a.reason === 'test'));
   await ana.put(`/api/servers/${sid}/bans/${cat.user.id}`, { reason: 'x' }); await cat.post(`/api/invites/${(await ana.post(`/api/servers/${sid}/invites`)).code}/join`, {}, 403); await ana.del(`/api/servers/${sid}/bans/${cat.user.id}`);
 });
+test('role styles, bulk members, joining roles and picking your own', async () => {
+  const { id } = await ana.post('/api/servers', { name: 'Roles' }, 201), at = `/api/servers/${id}`, roles = async () => (await db.role.findMany({ where: { serverId: id } })), of = async (u: string) => (await db.memberRole.findMany({ where: { serverId: id, userId: u } })).map((x) => x.roleId);
+  const mk = async (b: object, code = 201) => ana.post(`${at}/roles`, b, code), squad = await mk({ name: 'Squad', color: '#ff0000', color2: '#0000ff', emoji: '🎯', selfAssign: true }), fresh = await mk({ name: 'New', autoAssign: true }), mod = await mk({ name: 'Mod', permissions: (P.MANAGE_ROLES | P.KICK_MEMBERS).toString() }), secret = await mk({ name: 'Secret' });
+  assert.deepEqual([squad.color2, squad.emoji, squad.selfAssign, squad.autoAssign], ['#0000ff', '🎯', true, false]);
+  // Power can't be handed to everyone, in either order.
+  await mk({ name: 'x', autoAssign: true, permissions: P.BAN_MEMBERS.toString() }, 400); await ana.patch(`${at}/roles/${mod.id}`, { selfAssign: true }, 400); await ana.patch(`${at}/roles/${squad.id}`, { permissions: P.ADMINISTRATOR.toString() }, 400); await ana.patch(`${at}/roles/${squad.id}`, { iconUrl: 'https://evil.example/x.png' }, 400);
+  const every = (await roles()).find((r) => r.isDefault)!; await ana.patch(`${at}/roles/${every.id}`, { selfAssign: true, color2: '#ffffff' }); assert.equal((await roles()).find((r) => r.isDefault)!.selfAssign, false);
+  const inv = (await ana.post(`${at}/invites`, {}, 201)).code; for (const x of [ben, cat]) await x.post(`/api/invites/${inv}/join`, {}); assert.deepEqual(await of(ben.user.id), [fresh.id]);
+  // Picking: only what's on offer, and nothing else is touched.
+  await ben.put(`${at}/members/me/roles`, { roleIds: [mod.id] }, 403); await ben.put(`${at}/members/me/roles`, { roleIds: [secret.id] }, 403); await ben.put(`${at}/members/me/roles`, { roleIds: [squad.id] }); assert.deepEqual((await of(ben.user.id)).sort(), [fresh.id, squad.id].sort()); await ben.put(`${at}/members/me/roles`, { roleIds: [] }); assert.deepEqual(await of(ben.user.id), [fresh.id]);
+  // Many people at once, within rank.
+  await ben.put(`${at}/roles/${secret.id}/members`, { add: [cat.user.id] }, 403); assert.deepEqual(await ana.put(`${at}/roles/${secret.id}/members`, { add: [ben.user.id, cat.user.id, '1111111111111111111'] }), { added: 2, removed: 0 }); assert.deepEqual(await ana.put(`${at}/roles/${secret.id}/members`, { remove: [cat.user.id] }), { added: 0, removed: 1 });
+  await ana.put(`${at}/roles/order`, [fresh.id, squad.id, secret.id, mod.id]); await ana.put(`${at}/roles/${mod.id}/members`, { add: [ben.user.id] }); await ben.put(`${at}/roles/${mod.id}/members`, { add: [cat.user.id] }, 403); await ben.put(`${at}/roles/${secret.id}/members`, { add: [cat.user.id] }); assert.ok((await of(cat.user.id)).includes(secret.id));
+  await new Client('x').put(`${at}/members/me/roles`, { roleIds: [] }, 401); await ana.post(`${at}/delete`, { password: 'correct horse 42' });
+});
 test('importing a Discord template', async () => {
   await import('./fixtures/fake-discord.js');
   await ana.post('/api/templates/discord/preview', { link: 'https://evil.example/x' }, 400); await ana.post('/api/templates/discord/preview', { link: 'https://discord.new/gone' }, 404);
