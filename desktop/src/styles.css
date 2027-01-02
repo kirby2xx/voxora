@@ -47,7 +47,8 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 15px; heigh
 [data-contrast='high'] { --dim: #cfcfd8; --faint: #b3b2bf; --line: #ffffff38 }
 [data-underline='on'] .md a { text-decoration: underline }
 
-.panel { background: var(--panel); border-radius: var(--radius-xl); overflow: hidden }
+/* In a layer, so a panel that should scroll can say so with overflow-y-auto. */
+@layer components { .panel { background: var(--panel); border-radius: var(--radius-xl); overflow: hidden } }
 .msg { content-visibility: auto; contain-intrinsic-size: auto 52px } .msg:hover, .msg:focus-within { content-visibility: visible; z-index: 5 }
 .md { overflow-wrap: anywhere; white-space: pre-wrap } .md a { color: var(--accent-text) } .md a:hover { text-decoration: underline }
 .md h1 { font-size: 1.4em; font-weight: 700 } .md h2 { font-size: 1.2em; font-weight: 700 } .md h3 { font-size: 1.05em; font-weight: 700 }

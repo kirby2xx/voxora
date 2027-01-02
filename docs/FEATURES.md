@@ -1,6 +1,6 @@
 # Feature status
 
-Version 1.3.1. This says plainly what has been proven and what hasn't.
+Version 1.3.2. This says plainly what has been proven and what hasn't.
 
 ## Tested with two accounts in two running copies of the app
 
