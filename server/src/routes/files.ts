@@ -5,7 +5,8 @@ import { mkdir, open, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Readable, Transform } from 'node:stream';
-import { fileTypeFromFile } from 'file-type';
+import { fileTypeFromTokenizer } from 'file-type';
+import { fromFile } from 'strtok3';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { config } from '../config.js';
@@ -36,7 +37,7 @@ async function receive(req: import('express').Request, maxBytes: number) {
   const tmpDir = path.join(config.dataDir, 'tmp'); await mkdir(tmpDir, { recursive: true });
   const tmp = path.join(tmpDir, token(12));
   let name = '', size = 0;
-  const drop = () => rm(tmp, { force: true });
+  const drop = () => discard(tmp);
   try {
     await new Promise<void>((ok, fail) => {
       let bb: busboy.Busboy, work: Promise<void> | null = null;
@@ -57,6 +58,11 @@ async function receive(req: import('express').Request, maxBytes: number) {
   const clean = path.basename(name.replace(/\\/g, '/')).replace(/[\u0000-\u001f\u007f<>:"|?*\u202a-\u202e\u2066-\u2069]/g, '_').slice(-150) || 'file';
   return { tmp, size, name: clean, drop };
 }
+/** file-type's own file reader loads a package by name at run time, which a bundled server doesn't have. Importing the reader here packs it in. */
+async function typeOf(file: string) { const t = await fromFile(file); try { return await fileTypeFromTokenizer(t); } finally { await t.close(); } }
+/** Windows won't delete a file something still has open. A leftover is cleared at the next start, and must never fail an upload that worked. */
+const discard = (file: string) => rm(file, { force: true, maxRetries: 4, retryDelay: 50 }).catch(() => {});
+export const clearTemp = () => rm(path.join(config.dataDir, 'tmp'), { recursive: true, force: true }).catch(() => {});
 async function looksLikeText(file: string) {
   const fh = await open(file); const b = Buffer.alloc(4096); const { bytesRead } = await fh.read(b, 0, 4096); await fh.close();
   const s = b.subarray(0, bytesRead); if (s.includes(0)) return false;
@@ -69,7 +75,7 @@ r.post('/uploads/attachment', auth, limit('upload', 60, 300), async (req, res) =
   const f = await receive(req, config.maxUploadBytes);
   try {
     // The type comes from the file's own bytes, never from what the uploader claims.
-    const t = await fileTypeFromFile(f.tmp);
+    const t = await typeOf(f.tmp);
     let type = t?.mime as string ?? ((await looksLikeText(f.tmp)) ? 'text/plain' : 'application/octet-stream');
     let width: number | null = null, height: number | null = null;
     if (IMAGE.has(type)) {
@@ -77,14 +83,14 @@ r.post('/uploads/attachment', auth, limit('upload', 60, 300), async (req, res) =
       if (m?.width && m.height) { const flip = (m.orientation ?? 1) >= 5; width = flip ? m.height : m.width; height = flip ? m.width : m.pageHeight ?? m.height; }
       else type = 'application/octet-stream';
       // Strip location and camera data from photos. Lossless formats are left alone.
-      if (type === 'image/jpeg' && m?.exif) { const out = f.tmp + 'x'; await sharp(f.tmp, { limitInputPixels: PIXELS }).rotate().jpeg({ quality: 92 }).toFile(out); await rm(f.tmp); f.tmp = out; f.size = (await open(out).then(async (h) => { const s = (await h.stat()).size; await h.close(); return s; })); }
+      if (type === 'image/jpeg' && m?.exif) { const out = f.tmp + 'x'; await sharp(f.tmp, { limitInputPixels: PIXELS }).rotate().jpeg({ quality: 92 }).toFile(out); await discard(f.tmp); f.tmp = out; f.size = (await open(out).then(async (h) => { const s = (await h.stat()).size; await h.close(); return s; })); }
     }
     const key = `attachment/${token(24)}${t ? '.' + t.ext.replace(/[^a-z0-9]/g, '').slice(0, 8) : ''}`;
     await storage.put(key, f.tmp, type);
     const spoiler = /^SPOILER_/.test(f.name);
     const a = await db.attachment.create({ data: { id: newId(), uploaderId: req.userId, key, filename: f.name.replace(/^SPOILER_/, ''), contentType: type, size: f.size, width, height, spoiler } });
     res.status(201).json(attachmentOut(a));
-  } finally { await f.drop(); await rm(f.tmp, { force: true }); }
+  } finally { await f.drop(); await discard(f.tmp); }
 });
 r.post('/uploads/:kind', auth, limit('upload', 60, 300), async (req, res) => {
   const kind = String(req.params.kind) as Kind;
@@ -92,7 +98,7 @@ r.post('/uploads/:kind', auth, limit('upload', 60, 300), async (req, res) => {
   const p = PRESETS[kind], f = await receive(req, p.max * 1048576);
   const out = f.tmp + '.out';
   try {
-    const t = await fileTypeFromFile(f.tmp);
+    const t = await typeOf(f.tmp);
     if (kind === 'sound') {
       if (!t || !/^audio\/|^video\/(ogg|webm|mp4)$/.test(t.mime)) throw bad('Use an MP3, OGG, WAV or M4A file.');
       const key = `sound/${token(24)}.${t.ext.replace(/[^a-z0-9]/g, '').slice(0, 5)}`;
@@ -111,7 +117,7 @@ r.post('/uploads/:kind', auth, limit('upload', 60, 300), async (req, res) => {
       .catch(() => { throw bad('That image is too large or damaged.'); });
     const key = `${kind}/${token(24)}.webp`;
     await storage.put(key, out, 'image/webp'); res.status(201).json({ url: `/files/${key}`, animated, shortened: animated && frames < pages });
-  } finally { await f.drop(); await rm(out, { force: true }); }
+  } finally { await f.drop(); await discard(out); }
 });
 
 const protect = (res: import('express').Response) => {

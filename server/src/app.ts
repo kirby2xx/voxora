@@ -16,7 +16,7 @@ import * as presence from './realtime/presence.js';
 import { wireSockets } from './realtime/socket.js';
 import { reconcileVoice, voiceHealthy } from './realtime/voice.js';
 import { authRoutes } from './routes/auth.js';
-import { fileRoutes, sweepUploads } from './routes/files.js';
+import { clearTemp, fileRoutes, sweepUploads } from './routes/files.js';
 import { laterRoutes } from './routes/later.js';
 import { messageRoutes } from './routes/messages.js';
 import { serverRoutes } from './routes/servers.js';
@@ -27,7 +27,7 @@ import { auth } from './services/sessions.js';
 const probe = async (f: () => Promise<unknown>) => { const t = performance.now(); try { await Promise.race([f(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 3000))]); return { ok: true, ms: Math.round(performance.now() - t) }; } catch (e) { return { ok: false, error: (e as Error).message.split('\n')[0] }; } };
 
 export async function start(port = config.PORT) {
-  await migrate(); await storage.init();
+  await migrate(); await storage.init(); await clearTemp();
   const app = express(), http = createServer(app);
   createHub(http); wireSockets();
   app.set('trust proxy', config.TRUST_PROXY); app.disable('x-powered-by');
