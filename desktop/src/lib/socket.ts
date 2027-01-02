@@ -4,6 +4,7 @@ import { prefs } from '../state/prefs';
 import { addUsers, channelName, clearData, dropServer, get, historyOf, hydrate, isMuted, levelOf, nameOf, patchMessage, putDm, putHistory, putServer, set, toast, unread } from '../state/store';
 import { freshToken, serverUrl, setTokens } from './api';
 import { plain } from './markdown';
+import { loadLater } from './later';
 import { play, ring } from './sounds';
 import * as voice from './voice';
 
@@ -21,11 +22,18 @@ function announce(m: Message) {
   if (p.desktopNotify && (!g.focused || p.notifyWhileFocused) && !viewing) window.voxora.notify({ title: direct ? nameOf(g, m.author.id) : `${nameOf(g, m.author.id, c.serverId)} in #${channelName(g, c.id)}`.slice(0, 190), body: (p.notifyPreview ? plain(m.content, g, c.serverId) || (m.gameInvite ? `Wants to play ${m.gameInvite.game}` : 'Sent an attachment') : 'New message').slice(0, 300), tag: c.id });
 }
 
+function remind(list: Message[], failed: string | null) {
+  const g = get(), quiet = g.me.status === 'dnd';
+  for (const m of list) { const c = g.channels[m.channelId], who = nameOf(g, m.author.id, c?.serverId); if (!quiet) play('mention'); toast(`Reminder: ${who}’s message in ${c?.serverId ? '#' : ''}${channelName(g, m.channelId)}`); if (!g.focused && !quiet) window.voxora.notify({ title: 'Reminder', body: (prefs().notifyPreview ? `${who}: ${plain(m.content, g, c?.serverId) || 'Attachment'}` : 'A message you saved').slice(0, 300), tag: 'later' }); }
+  if (failed) { toast(`A scheduled message wasn’t sent. ${failed}`, 'bad'); if (!g.focused && !quiet) window.voxora.notify({ title: 'A scheduled message wasn’t sent', body: failed.slice(0, 300), tag: 'later' }); }
+}
+
 export function connectSocket() {
   s?.disconnect(); const sk: Socket<ServerEvents, ClientEvents> = io(serverUrl(), { auth: (cb) => { void freshToken().then((token) => cb({ token }), () => cb({ token: '' })); }, transports: ['websocket'], reconnectionDelayMax: 8000 }); s = sk;
   sk.on('connect_error', (e) => { if (e.message === 'unauthorized') void freshToken().then((t) => { if (!t) { drop(); set({ phase: 'auth' }); } else setTimeout(() => sk.connect(), 1500); }).catch(() => setTimeout(() => sk.connect(), 4000)); });
   sk.on('disconnect', () => set({ connected: false }));
-  sk.on('ready', (r) => { hydrate(r); const v = voice.useVoice.getState(); if (v.channelId) void import('./api').then(({ api }) => api.post(`/voice/${v.channelId}/join`, { selfMute: v.mute, selfDeaf: v.deaf, ring: false })).then(() => sk.emit('voice:update', { selfMute: v.mute, selfDeaf: v.deaf, video: v.camera, streaming: !!v.sharing })).catch(() => {}); if (get().game) sk.emit('presence:set', { activity: get().game && { name: get().game!.name, appId: get().game!.appId, startedAt: get().game!.startedAt } }); ringCheck(); });
+  sk.on('later', (e) => { void loadLater(); remind(e.reminders, e.failed); });
+  sk.on('ready', (r) => { hydrate(r); void loadLater(); const v = voice.useVoice.getState(); if (v.channelId) void import('./api').then(({ api }) => api.post(`/voice/${v.channelId}/join`, { selfMute: v.mute, selfDeaf: v.deaf, ring: false })).then(() => sk.emit('voice:update', { selfMute: v.mute, selfDeaf: v.deaf, video: v.camera, streaming: !!v.sharing })).catch(() => {}); if (get().game) sk.emit('presence:set', { activity: get().game && { name: get().game!.name, appId: get().game!.appId, startedAt: get().game!.startedAt } }); ringCheck(); });
   sk.on('session:revoked', () => { void voice.leave(false); void setTokens(null); drop(); set({ phase: 'auth' }); toast('You’ve been signed out on this device.'); });
   sk.on('user:self', (me) => set((g) => ({ me, users: { ...g.users, [me.id]: me } }))); sk.on('user:update', (u) => addUsers([u])); sk.on('presence', (p) => set((g) => ({ presence: { ...g.presence, [p.userId]: p } })));
   sk.on('relation:set', (r) => { const was = get().relations[r.user.id]?.type; addUsers([r.user]); set((g) => ({ relations: { ...g.relations, [r.user.id]: r } })); if (r.type === 'incoming') { play('mention'); if (!get().focused) window.voxora.notify({ title: 'New friend request', body: `${r.user.displayName} wants to be friends`, tag: 'friends' }); } if (r.type === 'friend' && was === 'outgoing') toast(`${r.user.displayName} accepted your friend request.`, 'ok'); });

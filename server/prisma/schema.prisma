@@ -52,6 +52,8 @@ model User {
   invites       Invite[]
   bans          Ban[]
   auditEntries  AuditLog[]
+  scheduled     ScheduledMessage[]
+  bookmarks     Bookmark[]
   reportsMade   Report[]           @relation("reporter")
   reportsAbout  Report[]           @relation("target")
 }
@@ -209,6 +211,7 @@ model Channel {
   overwrites Overwrite[]
   recipients ChannelRecipient[]
   messages   Message[]
+  scheduled     ScheduledMessage[]
   readStates ReadState[]
 
   @@index([serverId])
@@ -258,6 +261,7 @@ model Message {
   author          User      @relation(fields: [authorId], references: [id])
   replyTo         Message?  @relation("reply", fields: [replyToId], references: [id], onDelete: SetNull)
   replies         Message[] @relation("reply")
+  bookmarks       Bookmark[]
   attachments     Attachment[]
   reactions       Reaction[]
 
@@ -332,6 +336,41 @@ model ReadState {
 
   @@id([userId, channelId])
   @@index([channelId])
+}
+
+model ScheduledMessage {
+  id            String   @id
+  userId        String
+  channelId     String
+  content       String   @default("")
+  replyToId     String?
+  /// Uploads kept until the message goes out.
+  attachmentIds String[] @default([])
+  sendAt        DateTime
+  /// waiting, sending or failed
+  state         String   @default("waiting")
+  error         String?
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel       Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([state, sendAt])
+  @@index([userId])
+}
+
+model Bookmark {
+  userId     String
+  messageId  String
+  remindAt   DateTime?
+  /// Set once the reminder has gone off.
+  remindedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message    Message   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([userId, messageId])
+  @@index([messageId])
+  @@index([remindedAt, remindAt])
 }
 
 model NotifySetting {

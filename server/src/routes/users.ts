@@ -40,16 +40,17 @@ r.patch('/me', limit('profile', 30, 60), async (req, res) => {
 r.get('/me/data', limit('export', 3, 3600), async (req, res) => {
   const id = req.userId;
   const { passwordHash, totpSecret, backupCodes, ...account } = await db.user.findUniqueOrThrow({ where: { id } });
-  const [sessions, friends, blocks, memberships, messages, attachments, reactions, notify] = await Promise.all([
+  const [sessions, friends, blocks, memberships, messages, attachments, reactions, notify, scheduled, saved] = await Promise.all([
     db.session.findMany({ where: { userId: id }, select: { device: true, ip: true, createdAt: true, lastUsedAt: true } }),
     db.friendship.findMany({ where: { OR: [{ requesterId: id }, { addresseeId: id }] } }), db.block.findMany({ where: { blockerId: id } }), db.member.findMany({ where: { userId: id } }),
     db.message.findMany({ where: { authorId: id }, select: { id: true, channelId: true, content: true, createdAt: true, editedAt: true } }),
     db.attachment.findMany({ where: { uploaderId: id }, select: { filename: true, size: true, contentType: true, createdAt: true } }),
     db.reaction.findMany({ where: { userId: id } }), db.notifySetting.findMany({ where: { userId: id } }),
+    db.scheduledMessage.findMany({ where: { userId: id } }), db.bookmark.findMany({ where: { userId: id } }),
   ]);
   void passwordHash; void totpSecret; void backupCodes;
   res.setHeader('content-disposition', 'attachment; filename="voxora-data.json"');
-  res.json({ account, sessions, friends, blocks, memberships, messages, attachments, reactions, notify });
+  res.json({ account, sessions, friends, blocks, memberships, messages, attachments, reactions, notify, scheduled, saved });
 });
 r.put('/me/notify/:targetId', async (req, res) => {
   const b = parse(z.object({ level: z.enum(['all', 'mentions', 'none']), mutedUntil: z.iso.datetime().nullable() }), req.body);

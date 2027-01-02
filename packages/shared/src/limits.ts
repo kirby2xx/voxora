@@ -12,6 +12,8 @@ export const LIMITS = {
   attachmentsPerMessage: 10,
   groupMembers: 10,
   pinsPerChannel: 50,
+  scheduledPerUser: 50,
+  savedPerUser: 500,
   reactionsPerMessage: 20,
   serversPerUser: 100,
   rolesPerServer: 100,

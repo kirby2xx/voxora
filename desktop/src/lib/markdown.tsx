@@ -1,3 +1,4 @@
+import { Volume2 } from 'lucide-react';
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { file } from './api';
 import { nameOf, set, useStore, visit, type State } from '../state/store';
@@ -64,7 +65,7 @@ export function Link({ url, children }: { url: string; children: ReactNode }) {
 }
 function UserMention({ id, serverId }: { id: string; serverId: string | null }) { const n = useStore((s) => nameOf(s, id, serverId)); return <button className="mention" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); set({ popover: { userId: id, serverId, x: b.right + 8, y: b.top } }); }}>@{n}</button>; }
 function RoleMention({ id, serverId }: { id: string; serverId: string | null }) { const r = useStore((s) => s.servers[serverId ?? '']?.roles.find((x) => x.id === id)); return <span className="mention" style={r?.color ? { color: readable(r.color, '#1a1a1f'), background: r.color + '26' } : undefined}>@{r?.name ?? 'deleted role'}</span>; }
-function ChannelMention({ id }: { id: string }) { const n = useStore((s) => s.channels[id]?.name); return n ? <button className="mention" onClick={() => visit(id)}>#{n}</button> : <span className="mention">#no-access</span>; }
+function ChannelMention({ id }: { id: string }) { const c = useStore((s) => s.channels[id]); return c ? <button className="mention" title={c.type === 'voice' ? 'Shows the channel. You won’t join until you press Join voice.' : undefined} onClick={() => visit(id)}>{c.type === 'voice' ? <Volume2 size="1em" className="mr-1 inline align-[-.12em]" aria-label="Voice channel" /> : '#'}{c.name}</button> : <span className="mention">#no-access</span>; }
 interface Node { type: string; value?: string; properties?: { className?: string[] }; children?: Node[] }
 const toReact = (n: Node, i: number): ReactNode => (n.type === 'text' ? n.value : <span key={i} className={n.properties?.className?.join(' ')}>{n.children?.map(toReact)}</span>);
 function Code({ lang, text }: { lang: string; text: string }) {

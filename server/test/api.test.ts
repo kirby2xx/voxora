@@ -172,6 +172,37 @@ test('importing a Discord template', async () => {
   const ch = s.channels.find((c: { name: string }) => c.name === 'general'); await ben.post(`/api/channels/${ch.id}/messages`, { content: 'hello' }, 201);
   await ana.post(`/api/servers/${id}/delete`, { password: 'correct horse 42' });
 });
+test('scheduled messages go out once, on time, and only if still allowed', async () => {
+  const { tick } = await import('../src/services/later.js'), at = (min: number) => new Date(Date.now() + min * 60_000), sched = async () => (await ana.get('/api/me/later')).scheduled, inGeneral = async () => (await ben.get(`/api/channels/${general}/messages`)).map((m: Any) => m.content);
+  await ana.post(`/api/channels/${general}/scheduled`, { content: 'late', sendAt: at(-5).toISOString() }, 400); await ana.post(`/api/channels/${general}/scheduled`, { content: '  ', sendAt: at(5).toISOString() }, 400); await new Client('x').post(`/api/channels/${general}/scheduled`, { content: 'a', sendAt: at(5).toISOString() }, 401);
+  const a = await ana.post(`/api/channels/${general}/scheduled`, { content: 'raid at eight', sendAt: at(10).toISOString() }, 201); assert.equal((await ben.get('/api/me/later')).scheduled.length, 0); await ben.del(`/api/scheduled/${a.id}`, 404); await ben.post(`/api/scheduled/${a.id}/send`, {}, 404);
+  await tick(at(5)); assert.ok(!(await inGeneral()).includes('raid at eight'));
+  ben.log = []; await Promise.all([tick(at(11)), ana.post(`/api/scheduled/${a.id}/send`, {}).catch(() => {})]); await ben.until('message:new', (m) => m.content === 'raid at eight'); await tick(at(12)); assert.equal((await inGeneral()).filter((c: string) => c === 'raid at eight').length, 1); assert.equal((await sched()).length, 0);
+  // Changed, then sent early.
+  const b = await ana.post(`/api/channels/${general}/scheduled`, { content: 'draft', sendAt: at(10).toISOString() }, 201); await ana.patch(`/api/scheduled/${b.id}`, { content: 'final', sendAt: at(20).toISOString() }); await ana.post(`/api/scheduled/${b.id}/send`); assert.ok((await inGeneral()).includes('final'));
+  // The server was off for hours.
+  const c = await ben.post(`/api/channels/${general}/scheduled`, { content: 'stale', sendAt: at(1).toISOString() }, 201); ben.log = []; await tick(at(180)); assert.match((await ben.until('later', (e) => !!e.failed)).failed, /server was off/); assert.ok(!(await inGeneral()).includes('stale')); await ben.post(`/api/scheduled/${c.id}/send`); assert.ok((await inGeneral()).includes('stale'));
+  // With a file, which must survive the hourly clean-up.
+  const d = new FormData(); d.append('file', new Blob(['notes']), 'notes.txt'); const f = await ben.post('/uploads/attachment', d, 201); await ben.post(`/api/channels/${general}/scheduled`, { attachmentIds: [f.id], sendAt: at(2).toISOString() }, 201);
+  await db.attachment.update({ where: { id: f.id }, data: { createdAt: new Date(0) } }); await (await import('../src/routes/files.js')).sweepUploads(); ben.log = []; await tick(at(3)); assert.equal((await ben.until('message:new')).attachments[0].filename, 'notes.txt');
+  // Timed out before it was due.
+  await ben.post(`/api/channels/${general}/scheduled`, { content: 'not allowed', sendAt: at(2).toISOString() }, 201); await db.member.update({ where: { serverId_userId: { serverId: sid, userId: ben.user.id } }, data: { timeoutUntil: at(60) } }); ben.log = []; await tick(at(3)); assert.match((await ben.until('later', (e) => !!e.failed)).failed, /timed out/i);
+  await db.member.update({ where: { serverId_userId: { serverId: sid, userId: ben.user.id } }, data: { timeoutUntil: null } }); for (const s of (await ben.get('/api/me/later')).scheduled) await ben.del(`/api/scheduled/${s.id}`);
+});
+test('saved messages and reminders', async () => {
+  const { tick } = await import('../src/services/later.js'), m = await ana.post(`/api/channels/${general}/messages`, { content: 'the build order' }, 201), list = async () => (await ben.get('/api/me/later')).saved as Any[];
+  await ben.put(`/api/me/saved/${m.id}`); await ben.put(`/api/me/saved/${m.id}`, { remindAt: new Date(Date.now() + 60_000).toISOString() }); let l = await list(); assert.equal(l.length, 1); assert.equal(l[0].message.content, 'the build order'); assert.equal(l[0].due, false); assert.equal((await ana.get('/api/me/later')).saved.length, 0);
+  ben.log = []; await tick(new Date(Date.now() + 120_000)); assert.equal((await ben.until('later', (e) => e.reminders.length)).reminders[0].id, m.id); ben.log = []; await tick(new Date(Date.now() + 180_000)); await ben.never('later');
+  // Losing access to the channel hides the text.
+  const every = (await db.role.findFirstOrThrow({ where: { serverId: sid, isDefault: true } })).id; await ana.put(`/api/channels/${general}/overwrites`, [{ targetType: 'role', targetId: every, allow: '0', deny: String(P.VIEW_CHANNEL) }]); l = await list(); assert.equal(l[0].message, null); await cat.put(`/api/me/saved/${m.id}`, {}, 404); await ana.put(`/api/channels/${general}/overwrites`, []); assert.ok((await list())[0].message);
+  await ana.del(`/api/channels/${general}/messages/${m.id}`); assert.equal((await list()).length, 0);
+});
+test('banners: big photos and long GIFs are resized, not refused', async () => {
+  const up = async (b: Buffer, expect = 201) => { const d = new FormData(); d.append('file', new Blob([new Uint8Array(b)]), 'b'); return ana.post('/uploads/banner', d, expect); }, size = async (u: string) => sharp(Buffer.from(await (await fetch(base + u)).arrayBuffer())).metadata();
+  const photo = await up(await sharp({ create: { width: 9500, height: 6400, channels: 3, background: '#84f' } }).jpeg().toBuffer()), p = await size(photo.url); assert.deepEqual([p.width, p.height], [1200, 480]);
+  const frames = await Promise.all(Array.from({ length: 40 }, (_, i) => sharp({ create: { width: 1920, height: 1080, channels: 3, background: { r: i * 6, g: 255 - i * 6, b: 90 } } }).png().toBuffer())), gif = await up(await sharp(frames, { join: { animated: true } }).gif().toBuffer()), g = await size(gif.url); assert.ok(gif.animated); assert.equal(g.pages, 40);
+  await ana.patch('/api/me', { bannerUrl: gif.url }); assert.equal((await ana.get('/api/me')).bannerUrl, gif.url); await up(Buffer.from('not a picture'), 400);
+});
 test('uploads are checked by content, and served safely', async () => {
   const up = async (c: Client, kind: string, data: Buffer, name: string, e = 200) => { const f = new FormData(); f.append('file', new Blob([new Uint8Array(data)], { type: 'image/png' }), name); return c.call('POST', `/api/../uploads/${kind}`.replace('/api/..', ''), f, e); };
   const png = await sharp({ create: { width: 40, height: 20, channels: 3, background: '#80f' } }).png().toBuffer();

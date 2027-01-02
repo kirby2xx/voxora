@@ -17,9 +17,11 @@ import { wireSockets } from './realtime/socket.js';
 import { reconcileVoice, voiceHealthy } from './realtime/voice.js';
 import { authRoutes } from './routes/auth.js';
 import { fileRoutes, sweepUploads } from './routes/files.js';
+import { laterRoutes } from './routes/later.js';
 import { messageRoutes } from './routes/messages.js';
 import { serverRoutes } from './routes/servers.js';
 import { userRoutes } from './routes/users.js';
+import { tick } from './services/later.js';
 import { auth } from './services/sessions.js';
 
 const probe = async (f: () => Promise<unknown>) => { const t = performance.now(); try { await Promise.race([f(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 3000))]); return { ok: true, ms: Math.round(performance.now() - t) }; } catch (e) { return { ok: false, error: (e as Error).message.split('\n')[0] }; } };
@@ -58,7 +60,7 @@ export async function start(port = config.PORT) {
   });
   // The file router answers before the signed-in routers, because pictures load without a header.
   app.use(fileRoutes);
-  api.use(userRoutes); api.use(serverRoutes); api.use(messageRoutes);
+  api.use(userRoutes); api.use(serverRoutes); api.use(messageRoutes); api.use(laterRoutes);
   app.use('/api', limit('api', 900, 60, (r) => r.ip ?? ''), api);
   app.use((_q, _s, next) => next(new ApiError(404, 'Nothing here.', 'not_found')));
   const onError: ErrorRequestHandler = (e, req, res, _next) => {
@@ -70,7 +72,7 @@ export async function start(port = config.PORT) {
   };
   app.use(onError);
 
-  const timers = [setInterval(() => { void presence.reconcile().catch(() => {}); void reconcileVoice().catch(() => {}); }, 60_000),
+  const timers = [setInterval(() => { void tick(); }, 5_000), setInterval(() => { void presence.reconcile().catch(() => {}); void reconcileVoice().catch(() => {}); }, 60_000),
     setInterval(() => { void sweepUploads().catch(() => {}); void db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {}); void db.emailToken.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {}); }, 3600_000)];
   await new Promise<void>((ok, no) => { http.once('error', no); http.listen(port, config.HOST, ok); });
   const actual = (http.address() as { port: number }).port;

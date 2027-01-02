@@ -97,7 +97,14 @@ export interface ReadyPayload {
 export interface CallInfo { channelId: string; startedBy: string; ringing: string[]; startedAt: number; video: boolean }
 
 /** Server to client events. */
+export interface Scheduled { id: string; channelId: string; content: string; files: number; sendAt: string; error: string | null }
+/** `message` is null when you can no longer read where it was posted. */
+export interface Saved { messageId: string; message: Message | null; remindAt: string | null; due: boolean; createdAt: string }
+export interface Later { scheduled: Scheduled[]; saved: Saved[] }
+
 export interface ServerEvents {
+  /** Your scheduled or saved messages changed. */
+  'later': (p: { reminders: Message[]; failed: string | null }) => void;
   ready: (p: ReadyPayload) => void;
   'session:revoked': () => void;
   'user:self': (u: SelfUser) => void;

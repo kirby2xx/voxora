@@ -1,10 +1,11 @@
-import { Copy, CornerUpLeft, Download, FileText, Flag, Gamepad2, Link2, MessageSquareReply, MoreHorizontal, Pencil, Phone, Pin, Play, SmilePlus, Trash2, UserPlus, Volume2 } from 'lucide-react';
+import { AlarmClock, Bookmark, Copy, CornerUpLeft, Download, FileText, Flag, Gamepad2, Link2, MessageSquareReply, MoreHorizontal, Pencil, Phone, Pin, Play, SmilePlus, Trash2, UserPlus, Volume2 } from 'lucide-react';
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Attachment, Embed, Message as Msg } from '@voxora/shared';
 import { copy, dropPending, jumpTo, react, send } from '../lib/actions';
 import { api, file } from '../lib/api';
 import { bytes, full, time, when } from '../lib/format';
+import { isSaved, save, unsave } from '../lib/later';
 import { Link, Markdown, plain } from '../lib/markdown';
 import { join } from '../lib/voice';
 import { readable, usePrefs } from '../state/prefs';
@@ -71,6 +72,7 @@ export const Message = memo(function Message({ m, head, serverId, flash, still }
   const pin = () => attempt(() => api.put(`/channels/${m.channelId}/messages/${m.id}/pin`, { pinned: !m.pinned }), m.pinned ? 'Unpinned.' : undefined), reply = () => { set({ reply: m, editing: null }); document.getElementById('composer')?.focus(); };
   const items = (e: MouseEvent) => menu(e, [
     allow && { label: 'Add reaction', icon: <SmilePlus size={15} />, run: () => setPick({ x: e.clientX + 180, y: e.clientY + 200 }) }, write && { label: 'Reply', icon: <CornerUpLeft size={15} />, run: reply }, own && m.type === 'default' && { label: 'Edit', icon: <Pencil size={15} />, run: () => set({ editing: m.id }) },
+    get().later && { label: isSaved(m.id) ? 'Remove from saved' : 'Save message', icon: <Bookmark size={15} />, run: () => (isSaved(m.id) ? unsave(m.id) : save(m.id, 'Saved. Find it with the bookmark at the top.')) }, get().later && { label: 'Remind me', icon: <AlarmClock size={15} />, run: () => open({ t: 'remind', message: m }) },
     (mod || dm) && { label: m.pinned ? 'Unpin' : 'Pin', icon: <Pin size={15} />, run: pin }, !!m.content && { label: 'Copy text', icon: <Copy size={15} />, run: () => copy(window.getSelection()?.toString() || m.content, 'Text') }, { label: 'Copy message ID', icon: <Link2 size={15} />, run: () => copy(m.id, 'Message ID') },
     !own && { label: 'Report', icon: <Flag size={15} />, danger: true, line: true, run: () => open({ t: 'report', messageId: m.id, name: nameOf(get(), m.author.id) }) }, (own || mod) && { label: 'Delete', icon: <Trash2 size={15} />, danger: true, line: own, run: (() => remove(m)) },
   ]);

@@ -52,7 +52,7 @@ export const api = {
   get: <T,>(p: string) => call<T>('GET', '/api' + p), post: <T = unknown,>(p: string, b: unknown = {}) => call<T>('POST', '/api' + p, b), put: <T = unknown,>(p: string, b: unknown = {}) => call<T>('PUT', '/api' + p, b),
   patch: <T = unknown,>(p: string, b: unknown) => call<T>('PATCH', '/api' + p, b), del: <T = unknown,>(p: string) => call<T>('DELETE', '/api' + p),
 };
-export async function uploadImage(kind: 'avatar' | 'banner' | 'icon' | 'emoji' | 'sound', f: File) { const d = new FormData(); d.append('file', f, f.name); return call<{ url: string; animated: boolean }>('POST', `/uploads/${kind}`, d); }
+export async function uploadImage(kind: 'avatar' | 'banner' | 'icon' | 'emoji' | 'sound', f: File) { const d = new FormData(); d.append('file', f, f.name); return call<{ url: string; animated: boolean; shortened?: boolean }>('POST', `/uploads/${kind}`, d); }
 /** Uses XMLHttpRequest because fetch can't report upload progress. */
 export function uploadFile<T>(f: File, onProgress: (p: number) => void, signal: AbortSignal) {
   return freshToken().then((t) => new Promise<T>((ok, no) => {

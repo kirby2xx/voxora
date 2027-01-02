@@ -20,10 +20,10 @@ import { attachmentOut } from '../services/serialize.js';
 import { auth } from '../services/sessions.js';
 
 sharp.cache(false); sharp.concurrency(2);
-const PIXELS = 50_000_000;
+const PIXELS = 50_000_000, STILL_PIXELS = 120_000_000, MOVING_PIXELS = 250_000_000;
 /** Pictures are decoded and written out again, which strips metadata (including location) and anything hidden in the file. */
 const PRESETS = {
-  avatar: { w: 256, h: 256, fit: 'cover', max: 10 }, banner: { w: 1200, h: 480, fit: 'cover', max: 15 }, icon: { w: 256, h: 256, fit: 'cover', max: 10 },
+  avatar: { w: 256, h: 256, fit: 'cover', max: 25 }, banner: { w: 1200, h: 480, fit: 'cover', max: 25 }, icon: { w: 256, h: 256, fit: 'cover', max: 25 },
   emoji: { w: 128, h: 128, fit: 'inside', max: 2 }, sound: { w: 0, h: 0, fit: 'cover', max: 2 },
 } as const;
 type Kind = keyof typeof PRESETS;
@@ -98,13 +98,19 @@ r.post('/uploads/:kind', auth, limit('upload', 60, 300), async (req, res) => {
       const key = `sound/${token(24)}.${t.ext.replace(/[^a-z0-9]/g, '').slice(0, 5)}`;
       await storage.put(key, f.tmp, t.mime); res.status(201).json({ url: `/files/${key}`, animated: false }); return;
     }
+    if (t && /^image\/hei[cf]/.test(t.mime)) throw bad('That’s an iPhone HEIC photo. Save it as a JPEG or PNG first.');
     if (!t || !IMAGE.has(t.mime)) throw bad('Use a PNG, JPEG, GIF, WebP or AVIF image.');
-    const meta = await sharp(f.tmp, { limitInputPixels: PIXELS }).metadata().catch(() => { throw bad('That image couldn’t be read.'); });
-    const animated = (meta.pages ?? 1) > 1;
-    await sharp(f.tmp, { animated: animated && (meta.pages ?? 1) <= 300, limitInputPixels: PIXELS }).rotate().resize(p.w, p.h, { fit: p.fit, withoutEnlargement: p.fit === 'inside' }).webp({ quality: 86, effort: 3 }).toFile(out)
+    // Reading the size doesn't decode the picture, so the limit is applied after it.
+    const meta = await sharp(f.tmp, { limitInputPixels: false }).metadata().catch(() => { throw bad('That image couldn’t be read.'); });
+    const area = (meta.width ?? 0) * (meta.pageHeight ?? meta.height ?? 0), pages = meta.pages ?? 1;
+    if (!area) throw bad('That image couldn’t be read.');
+    if (area > STILL_PIXELS) throw bad(`That picture is ${Math.round(area / 1e6)} megapixels. Use one under ${STILL_PIXELS / 1e6}.`);
+    // A long animation keeps its first part instead of being turned away, and animated banners are stored smaller so they load quickly.
+    const frames = Math.max(1, Math.min(pages, 300, Math.floor(MOVING_PIXELS / area))), animated = frames > 1, k = animated && kind === 'banner' ? 0.6 : 1;
+    await sharp(f.tmp, { ...(animated && { pages: frames }), limitInputPixels: Math.max(STILL_PIXELS, MOVING_PIXELS) }).rotate().resize(p.w * k, p.h * k, { fit: p.fit, withoutEnlargement: p.fit === 'inside' }).webp({ quality: 86, effort: 3 }).toFile(out)
       .catch(() => { throw bad('That image is too large or damaged.'); });
     const key = `${kind}/${token(24)}.webp`;
-    await storage.put(key, out, 'image/webp'); res.status(201).json({ url: `/files/${key}`, animated });
+    await storage.put(key, out, 'image/webp'); res.status(201).json({ url: `/files/${key}`, animated, shortened: animated && frames < pages });
   } finally { await f.drop(); await rm(out, { force: true }); }
 });
 
@@ -146,7 +152,8 @@ r.get('/media', async (req, res) => {
 });
 /** Uploads that were never sent are removed after a day. */
 export async function sweepUploads() {
-  const old = await db.attachment.findMany({ where: { messageId: null, createdAt: { lt: new Date(Date.now() - 86400_000) } }, take: 500 });
+  const kept = (await db.scheduledMessage.findMany({ where: { attachmentIds: { isEmpty: false } }, select: { attachmentIds: true } })).flatMap((s) => s.attachmentIds);
+  const old = await db.attachment.findMany({ where: { id: { notIn: kept }, messageId: null, createdAt: { lt: new Date(Date.now() - 86400_000) } }, take: 500 });
   for (const a of old) await storage.del(a.key).catch(() => {});
   if (old.length) await db.attachment.deleteMany({ where: { id: { in: old.map((a) => a.id) } } });
 }

@@ -1,8 +1,9 @@
-import { Bell, BellOff, ChevronDown, ChevronRight, Compass, Copy, FolderPlus, Hash, HeadphoneOff, Headphones, LogOut, Mic, MicOff, Minus, MonitorUp, PanelLeft, Phone, PhoneOff, Plus, Search, Settings, Square, UserPlus, Users, Video, Volume2, X, CheckCheck, Lock, Copy as Restore, Pencil, Trash2 } from 'lucide-react';
+import { Bell, BellOff, Bookmark, ChevronDown, ChevronRight, Compass, Copy, FolderPlus, Hash, HeadphoneOff, Headphones, LogOut, Mic, MicOff, Minus, MonitorUp, PanelLeft, Phone, PhoneOff, Plus, Search, Settings, Square, UserPlus, Users, Video, Volume2, X, CheckCheck, Lock, Copy as Restore, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 import type { Channel, NotifyLevel } from '@voxora/shared';
 import { copy, markRead, muteFor, setNotify } from '../lib/actions';
 import { api, file } from '../lib/api';
+import { needsYou } from '../lib/later';
 import { incoming, signOut, socket } from '../lib/socket';
 import { join, setDeaf, setMute, useVoice } from '../lib/voice';
 import { usePrefs } from '../state/prefs';
@@ -12,10 +13,10 @@ import { userMenu } from './people';
 import { Avatar, Button, cx, Dot, Drag, Face, Icon, Logo, menu, STATUS, Tip, type Item } from './ui';
 
 export function TitleBar() {
-  const [w, setW] = useState({ maximized: false, focused: true, fullscreen: false }), upd = useStore((s) => s.update), ready = useStore((s) => s.phase === 'ready'), on = useStore((s) => s.connected), openS = usePrefs((p) => p.sidebarOpen), setP = usePrefs((p) => p.set), w2 = window.voxora.window;
+  const [w, setW] = useState({ maximized: false, focused: true, fullscreen: false }), upd = useStore((s) => s.update), ready = useStore((s) => s.phase === 'ready'), on = useStore((s) => s.connected), hasLater = useStore((s) => !!s.later), waiting = useStore((s) => needsYou(s.later)), openS = usePrefs((p) => p.sidebarOpen), setP = usePrefs((p) => p.set), w2 = window.voxora.window;
   useEffect(() => w2.onState((s) => { setW(s); set({ focused: s.focused }); }), [w2]); if (w.fullscreen) return null;
   const b = 'grid h-9 w-11.5 place-items-center text-dim transition hover:bg-active hover:text-text';
-  return <header className="drag relative z-[60] flex h-9 shrink-0 items-center"><div className="flex items-center gap-2 pl-3.5"><Logo size={17} /><span className="text-[.8125rem] font-bold tracking-wide">Voxora</span></div>{ready && <Icon label={openS ? 'Hide channels' : 'Show channels'} side="bottom" size={28} className="ml-3" onClick={() => setP({ sidebarOpen: !openS })}><PanelLeft size={15} /></Icon>}{ready && <Icon label="Search everywhere (Ctrl+K)" side="bottom" size={28} onClick={() => open({ t: 'switcher' })}><Search size={15} /></Icon>}
+  return <header className="drag relative z-[60] flex h-9 shrink-0 items-center"><div className="flex items-center gap-2 pl-3.5"><Logo size={17} /><span className="text-[.8125rem] font-bold tracking-wide">Voxora</span></div>{ready && <Icon label={openS ? 'Hide channels' : 'Show channels'} side="bottom" size={28} className="ml-3" onClick={() => setP({ sidebarOpen: !openS })}><PanelLeft size={15} /></Icon>}{ready && <Icon label="Search everywhere (Ctrl+K)" side="bottom" size={28} onClick={() => open({ t: 'switcher' })}><Search size={15} /></Icon>}{ready && hasLater && <span className="relative"><Icon label={waiting ? `Saved and scheduled, ${waiting} waiting` : 'Saved and scheduled'} side="bottom" size={28} onClick={() => open({ t: 'later' })}><Bookmark size={15} /></Icon>{waiting > 0 && <span className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-[#d93a40]" />}</span>}
     {ready && !on && <span role="status" className="ml-3 rounded-md bg-warn/15 px-2.5 py-0.5 text-xs font-semibold text-warn">Connection lost. Reconnecting</span>}<span className="flex-1" />{(upd.state === 'available' || upd.state === 'ready') && <Button small className="nodrag !h-6.5 mr-2" onClick={() => (upd.state === 'ready' ? window.voxora.updates.install() : window.voxora.updates.download())}>{upd.state === 'ready' ? 'Restart to update' : `Get version ${upd.version}`}</Button>}{upd.state === 'downloading' && <span className="mr-3 text-xs text-dim tabular-nums">Updating, {Math.round(upd.percent ?? 0)}%</span>}
     <button aria-label="Minimise" className={b} onClick={w2.minimize}><Minus size={15} /></button><button aria-label={w.maximized ? 'Restore' : 'Maximise'} className={b} onClick={w2.maximize}>{w.maximized ? <Restore size={13} className="-scale-x-100" /> : <Square size={12} />}</button><button aria-label="Close" className={cx(b, 'hover:!bg-[#c9353b] hover:!text-white')} onClick={w2.close}><X size={16} /></button></header>;
 }

@@ -1,10 +1,10 @@
 # Feature status
 
-Version 1.2.0. This says plainly what has been proven and what hasn't.
+Version 1.3.0. This says plainly what has been proven and what hasn't.
 
 ## Tested with two accounts in two running copies of the app
 
-Accounts, sign-in and staying signed in. Friends and presence. Servers, invites, channels, private channels, roles and the audit log. Live messages, mentions, replies, edits, reactions, typing, pins, search, pictures, custom emoji and soundboard uploads. Voice through a real LiveKit server, speaking indicators, mute, moderator mute. Webcam. Screen sharing with live stats, switching to full resolution, picture in picture. Private calls. The overlay window. All 15 settings pages. Recovery after losing the network.
+Accounts, sign-in and staying signed in. Profile banners. Scheduled messages, saved messages and reminders. Voice channel links. Friends and presence. Servers, invites, channels, private channels, roles and the audit log. Live messages, mentions, replies, edits, reactions, typing, pins, search, pictures, custom emoji and soundboard uploads. Voice through a real LiveKit server, speaking indicators, mute, moderator mute. Webcam. Screen sharing with live stats, switching to full resolution, picture in picture. Private calls. The overlay window. All 15 settings pages. Recovery after losing the network.
 
 ## Tested by automated checks
 
@@ -41,6 +41,7 @@ The Docker Compose files were checked for validity and each build step was run b
 
 ## Limits
 
+- Scheduled messages and reminders run on the hosting PC. If it was off, a message up to an hour late still goes out on the next start. A later one waits for its author to decide.
 - Discord templates hold no messages, members, emoji or bots, so those can't be imported. Forum, media and announcement channels become text channels, stages become voice channels, and permissions set for one person are dropped. Permissions Voxora doesn't have, such as threads and events, are ignored.
 - The overlay can't appear over exclusive full-screen games. That needs code inside the game, which anti-cheat software punishes.
 - "Invite to play" can launch Steam games and bring friends into your voice channel. It can't join a friend's lobby.

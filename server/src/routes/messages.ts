@@ -7,13 +7,12 @@ import { sha256 } from '../lib/crypto.js';
 import { ApiError, bad, denied, missing, parse } from '../lib/errors.js';
 import { idAt, newId } from '../lib/ids.js';
 import { hit, limit } from '../lib/limit.js';
-import { kv } from '../lib/kv.js';
 import { storage } from '../lib/storage.js';
 import { io, room, toUser, toUsers } from '../realtime/hub.js';
 import * as voice from '../realtime/voice.js';
 import { areFriends, blockedBetween, channel, member, need, shareServer, visibleChannels } from '../services/access.js';
 import { audit } from '../services/audit.js';
-import { post } from '../services/messages.js';
+import { mayWrite, post, slowmode } from '../services/messages.js';
 import { addPreviews } from '../services/previews.js';
 import { dmInclude, dmOut, messageInclude, messageOut, privacyOf, publicUser, userSelect } from '../services/serialize.js';
 import { auth } from '../services/sessions.js';
@@ -46,15 +45,12 @@ async function spamCheck(userId: string, channelId: string, content: string) {
 }
 r.post('/channels/:id/messages', async (req, res) => {
   const c = await channel(pid(req), req.userId, 'SEND_MESSAGES'), me = req.userId;
-  if (c.type === 'category') throw bad('You can’t post there.');
   const b = parse(z.object({ content: text.default(''), replyToId: id.optional(), attachmentIds: z.array(id).max(LIMITS.attachmentsPerMessage).default([]), spoilers: z.array(id).max(10).default([]), nonce: z.string().max(40).optional(),
     gameInvite: z.object({ game: z.string().trim().min(1).max(80), appId: z.string().regex(/^\d{1,12}$/).optional(), voiceChannelId: id.nullable().default(null) }).optional() }), req.body);
   if (!b.content && !b.attachmentIds.length && !b.gameInvite) throw bad('Write something first.');
   if (b.attachmentIds.length && !has(c.perms, P.ATTACH_FILES)) throw denied('You can’t attach files here.');
-  if (config.REQUIRE_EMAIL_VERIFICATION && !(await db.user.count({ where: { id: me, emailVerifiedAt: { not: null } } }))) throw new ApiError(403, 'Verify your email before sending messages.', 'verify_email');
-  if (c.type === 'dm') { const other = c.recipientIds.find((x) => x !== me); if (other && (await blockedBetween(me, other))) throw denied('You can’t message this person.'); }
-  await spamCheck(me, c.id, b.content);
-  if (c.slowmode && !has(c.perms, P.MANAGE_MESSAGES) && (await kv.incr(`slow:${c.id}:${me}`, c.slowmode * 1000)) > 1) throw new ApiError(429, `Slow mode is on. You can post once every ${c.slowmode} seconds.`, 'slowmode');
+  await mayWrite(c, me);
+  await spamCheck(me, c.id, b.content); await slowmode(c, me);
   if (b.replyToId && !(await db.message.count({ where: { id: b.replyToId, channelId: c.id } }))) throw missing('The message you’re replying to');
   if (b.gameInvite?.voiceChannelId) await channel(b.gameInvite.voiceChannelId, me, 'CONNECT');
   const m = await post({ channelId: c.id, authorId: me, content: b.content, replyToId: b.replyToId, attachmentIds: b.attachmentIds, spoilers: b.spoilers, nonce: b.nonce, ctx: c, type: b.gameInvite ? 'game_invite' : 'default',

@@ -186,7 +186,7 @@ r.post('/delete-account', auth, async (req, res) => {
     db.member.deleteMany({ where: { userId: u.id } }), db.friendship.deleteMany({ where: { OR: [{ requesterId: u.id }, { addresseeId: u.id }] } }),
     db.block.deleteMany({ where: { OR: [{ blockerId: u.id }, { blockedId: u.id }] } }), db.reaction.deleteMany({ where: { userId: u.id } }),
     db.readState.deleteMany({ where: { userId: u.id } }), db.notifySetting.deleteMany({ where: { userId: u.id } }), db.emailToken.deleteMany({ where: { userId: u.id } }),
-    db.invite.deleteMany({ where: { creatorId: u.id } }),
+    db.invite.deleteMany({ where: { creatorId: u.id } }), db.scheduledMessage.deleteMany({ where: { userId: u.id } }), db.bookmark.deleteMany({ where: { userId: u.id } }),
     // The row stays as an empty shell so other people's conversations still make sense.
     db.user.update({ where: { id: u.id }, data: {
       username: `deleted.${u.id}`, displayName: 'Deleted user', email: `deleted.${u.id}@invalid`, passwordHash: '!', emailVerifiedAt: null, totpSecret: null, totpEnabled: false, backupCodes: [],

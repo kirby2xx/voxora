@@ -1,9 +1,12 @@
 import type { GameInvite, MessageType } from '@voxora/shared';
 import { has, P } from '@voxora/shared';
 import { db, Prisma } from '../db.js';
+import { config } from '../config.js';
+import { ApiError, bad, denied } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
+import { kv } from '../lib/kv.js';
 import { io, room, toUser } from '../realtime/hub.js';
-import { allMembers, permsIn, type ChannelCtx } from './access.js';
+import { allMembers, blockedBetween, permsIn, type ChannelCtx } from './access.js';
 import { addPreviews } from './previews.js';
 import { dmInclude, dmOut, messageInclude, messageOut } from './serialize.js';
 
@@ -29,6 +32,15 @@ async function mentions(p: Post) {
   const people = (await allMembers(g.id)).filter((m) => m.userId !== p.authorId && has(permsIn(m, ch), P.VIEW_CHANNEL));
   const hits = people.filter((m) => everyone || users.includes(m.userId) || m.userId === reply || m.roleIds.some((r) => okRoles.includes(r))).map((m) => m.userId);
   return { users: users.filter((u) => people.some((m) => m.userId === u) || u === p.authorId), roles: okRoles, everyone, notify: hits };
+}
+/** Rules beyond channel permissions. Checked when a message is sent, and again when a scheduled one goes out. */
+export async function mayWrite(c: ChannelCtx, me: string) {
+  if (c.type === 'category') throw bad('You can’t post there.');
+  if (config.REQUIRE_EMAIL_VERIFICATION && !(await db.user.count({ where: { id: me, emailVerifiedAt: { not: null } } }))) throw new ApiError(403, 'Verify your email before sending messages.', 'verify_email');
+  if (c.type === 'dm') { const other = c.recipientIds.find((x) => x !== me); if (other && (await blockedBetween(me, other))) throw denied('You can’t message this person.'); }
+}
+export async function slowmode(c: ChannelCtx, me: string) {
+  if (c.slowmode && !has(c.perms, P.MANAGE_MESSAGES) && (await kv.incr(`slow:${c.id}:${me}`, c.slowmode * 1000)) > 1) throw new ApiError(429, `Slow mode is on. You can post once every ${c.slowmode} seconds.`, 'slowmode');
 }
 export async function post(p: Post) {
   const id = newId(), m = await mentions(p), content = p.content ?? '';
